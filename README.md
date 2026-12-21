@@ -21,3 +21,5 @@ From the frontend workspace root after installing pnpm dependencies:
 ```sh
 pnpm --filter '@manacommunityapp/vendor-portal' dev
 ```
+
+- Seller orders require View Marketplace and a selected community. The order queue follows the server payment-state transition policy, confirms cancellation, exposes a refresh control and directs paid online cancellation to support.
