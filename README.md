@@ -2,12 +2,22 @@
 
 Independent React + TypeScript portal for the Mana ecosystem.
 
+## Available workflows
+
+- Cookie-backed Mana sign-in, session restoration, sign-out, and vendor access gate.
+- Seller orders at `/orders`: paginated community-scoped sales, valid fulfillment transitions, and buyer-PIN handover confirmation.
+- Marketplace listings at `/products`; create/edit and pause/resume require `Create Listing`, deletion requires `Delete Listing`, and backend mutations verify owner plus selected community.
+- Commerce inventory at `/inventory`, including seller-owned batches and stock summaries; absolute available quantity edits require `Manage Commerce Inventory`.
+- Seller profile and open/closed control at `/store`, gated by `Create Listing` and active profile status.
+- Customer summaries at `/customers`, requiring `View Commerce Orders`; no customer contact fields are returned.
+- Marketplace settlements at `/settlements`, read-only and scoped to seller plus selected community; no payout request is offered.
+
+The backend remains authoritative for user, seller, community, permission, and order transition checks. Marketplace listing quantity and vendor commerce inventory are separate stock systems. Payout mutations remain disabled.
+
 ## Local development
 
 From the frontend workspace root after installing pnpm dependencies:
 
 ```sh
-pnpm --filter '@mana/vendor-portal' dev
+pnpm --filter '@manacommunityapp/vendor-portal' dev
 ```
-
-This repository starts as a clean shell. Complete page-level route, component, API, auth, permission, and tenant inventory before migrating production routes. Backend authorization remains authoritative.
