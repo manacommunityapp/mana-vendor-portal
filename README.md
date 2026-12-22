@@ -1,5 +1,13 @@
 # Mana Vendor Portal
 
+Store, Customers and Settlements provide Refresh/Retry controls. Customer and
+settlement loading failures do not display empty-result tables or stale records;
+successful pages retain their server pagination. TypeScript and production
+builds passed, and local signed-in browser checks verified retry and failure
+states. The local backend currently lacks customer-summary and seller-settlement
+routes, and the seeded account has no seller profile, so successful populated
+lists and store actions still need the updated backend and a vendor fixture.
+
 Independent React + TypeScript portal for the Mana ecosystem.
 
 ## Available workflows
