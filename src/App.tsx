@@ -12,6 +12,7 @@ import CustomersPage from './CustomersPage';
 import WorkforcePage from './WorkforcePage';
 import ProcurementPage from './ProcurementPage';
 import VendorVerticalsPage from './VendorVerticalsPage';
+import VendorFreshPage from './VendorFreshPage';
 import { api } from './lib/api';
 import './index.css';
 
@@ -27,6 +28,7 @@ const navGroups = [{ id: 'store', title: 'Seller workspace', items: [
   { id: 'customers', label: 'Customers', href: '/customers' },
   { id: 'settlements', label: 'Settlements', href: '/settlements' },
   { id: 'procurement', label: 'Society Procurement', href: '/procurement' },
+  { id: 'fresh', label: 'Mana Fresh Ops', href: '/fresh' },
   { id: 'verticals', label: 'Verticals & AdTech', href: '/verticals' },
   { id: 'workforce', label: 'Workforce & Staff', href: '/workforce' },
 ] }];
@@ -35,8 +37,8 @@ type Session = { status: 'loading' } | { status: 'signed-out' } | { status: 'rea
 function errorMessage(error: unknown): string { return error instanceof Error ? error.message : 'Something went wrong. Please try again.'; }
 
 function VendorWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
-  const [activeItemId, setActiveItemId] = useState(window.location.pathname === '/orders' ? 'orders' : window.location.pathname === '/products' ? 'products' : window.location.pathname === '/store' ? 'store' : window.location.pathname === '/inventory' ? 'inventory' : window.location.pathname === '/settlements' ? 'settlements' : window.location.pathname === '/customers' ? 'customers' : window.location.pathname === '/procurement' ? 'procurement' : window.location.pathname === '/verticals' ? 'verticals' : window.location.pathname === '/workforce' ? 'workforce' : 'overview');
-  useEffect(() => { const sync = () => setActiveItemId(window.location.pathname === '/orders' ? 'orders' : window.location.pathname === '/products' ? 'products' : window.location.pathname === '/store' ? 'store' : window.location.pathname === '/inventory' ? 'inventory' : window.location.pathname === '/settlements' ? 'settlements' : window.location.pathname === '/customers' ? 'customers' : window.location.pathname === '/procurement' ? 'procurement' : window.location.pathname === '/verticals' ? 'verticals' : window.location.pathname === '/workforce' ? 'workforce' : 'overview'); window.addEventListener('popstate', sync); if (!['/', '/orders', '/products', '/store', '/inventory', '/settlements', '/customers', '/procurement', '/verticals', '/workforce'].includes(window.location.pathname)) window.history.replaceState(null, '', '/'); return () => window.removeEventListener('popstate', sync); }, []);
+  const [activeItemId, setActiveItemId] = useState(window.location.pathname === '/orders' ? 'orders' : window.location.pathname === '/products' ? 'products' : window.location.pathname === '/store' ? 'store' : window.location.pathname === '/inventory' ? 'inventory' : window.location.pathname === '/settlements' ? 'settlements' : window.location.pathname === '/customers' ? 'customers' : window.location.pathname === '/procurement' ? 'procurement' : window.location.pathname === '/fresh' ? 'fresh' : window.location.pathname === '/verticals' ? 'verticals' : window.location.pathname === '/workforce' ? 'workforce' : 'overview');
+  useEffect(() => { const sync = () => setActiveItemId(window.location.pathname === '/orders' ? 'orders' : window.location.pathname === '/products' ? 'products' : window.location.pathname === '/store' ? 'store' : window.location.pathname === '/inventory' ? 'inventory' : window.location.pathname === '/settlements' ? 'settlements' : window.location.pathname === '/customers' ? 'customers' : window.location.pathname === '/procurement' ? 'procurement' : window.location.pathname === '/fresh' ? 'fresh' : window.location.pathname === '/verticals' ? 'verticals' : window.location.pathname === '/workforce' ? 'workforce' : 'overview'); window.addEventListener('popstate', sync); if (!['/', '/orders', '/products', '/store', '/inventory', '/settlements', '/customers', '/procurement', '/fresh', '/verticals', '/workforce'].includes(window.location.pathname)) window.history.replaceState(null, '', '/'); return () => window.removeEventListener('popstate', sync); }, []);
   const canViewOrders = Boolean(user.communityId) && user.permissions?.includes('View Marketplace') === true;
   function navigate(item: { id: string; href?: string }) { if (!item.href) return; window.history.pushState(null, '', item.href); setActiveItemId(item.id); }
   return (
@@ -55,7 +57,7 @@ function VendorWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(
         onNavigate={navigate}
         headerActions={<div className="flex items-center gap-3"><Badge variant="success">{user.vendorId ? `Vendor #${user.vendorId}` : 'Vendor access verified'}</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
       >
-        {activeItemId === 'orders' ? canViewOrders ? <OrdersPage /> : <PageHeader title="Orders unavailable" description="Select a community and obtain View Marketplace permission to access seller orders." /> : activeItemId === 'products' ? <ProductsPage canManage={user.permissions?.includes('Create Listing') === true} canDelete={user.permissions?.includes('Delete Listing') === true} /> : activeItemId === 'store' ? <StorePage canManage={user.permissions?.includes('Create Listing') === true} /> : activeItemId === 'inventory' ? <InventoryPage canManage={user.permissions?.includes('Manage Commerce Inventory') === true} /> : activeItemId === 'settlements' ? <SettlementsPage /> : activeItemId === 'customers' ? <CustomersPage /> : activeItemId === 'procurement' ? <ProcurementPage /> : activeItemId === 'verticals' ? <VendorVerticalsPage /> : activeItemId === 'workforce' ? <WorkforcePage /> : <>
+        {activeItemId === 'orders' ? canViewOrders ? <OrdersPage /> : <PageHeader title="Orders unavailable" description="Select a community and obtain View Marketplace permission to access seller orders." /> : activeItemId === 'products' ? <ProductsPage canManage={user.permissions?.includes('Create Listing') === true} canDelete={user.permissions?.includes('Delete Listing') === true} /> : activeItemId === 'store' ? <StorePage canManage={user.permissions?.includes('Create Listing') === true} /> : activeItemId === 'inventory' ? <InventoryPage canManage={user.permissions?.includes('Manage Commerce Inventory') === true} /> : activeItemId === 'settlements' ? <SettlementsPage /> : activeItemId === 'customers' ? <CustomersPage /> : activeItemId === 'procurement' ? <ProcurementPage /> : activeItemId === 'fresh' ? <VendorFreshPage vendorIdProp={user.vendorId ? Number(user.vendorId) : null} /> : activeItemId === 'verticals' ? <VendorVerticalsPage /> : activeItemId === 'workforce' ? <WorkforcePage /> : <>
           <PageHeader title={portalName} description="Seller workspace for your Mana vendor account." />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Account" value={user.fullName || user.email || user.userId} />
