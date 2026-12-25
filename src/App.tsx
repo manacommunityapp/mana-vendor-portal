@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
-import { createAuthApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AppShell, Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { createAnalyticsHubApi, createAuthApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
+import { AppShell, Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, PortalAnalyticsHubView, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import OrdersPage from './OrdersPage';
 import ProductsPage from './ProductsPage';
 import StorePage from './StorePage';
@@ -19,6 +19,7 @@ import './index.css';
 
 const portalName = 'Mana Vendor Portal';
 const auth = createAuthApi(api);
+const analyticsApi = createAnalyticsHubApi(api);
 const vendorRule = getPortalAccessRule('vendor');
 const navGroups = [{ id: 'store', title: 'Seller workspace', items: [
   { id: 'overview', label: 'Overview', href: '/' },
@@ -32,6 +33,7 @@ const navGroups = [{ id: 'store', title: 'Seller workspace', items: [
   { id: 'procurement', label: 'Society Procurement', href: '/procurement' },
   { id: 'fresh', label: 'Mana Fresh Ops', href: '/fresh' },
   { id: 'verticals', label: 'Verticals & AdTech', href: '/verticals' },
+  { id: 'analytics', label: 'Analytics Hub', href: '/analytics' },
   { id: 'workforce', label: 'Workforce & Staff', href: '/workforce' },
 ] }];
 
@@ -39,10 +41,12 @@ type Session = { status: 'loading' } | { status: 'signed-out' } | { status: 'rea
 function errorMessage(error: unknown): string { return error instanceof Error ? error.message : 'Something went wrong. Please try again.'; }
 
 function VendorWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
-  const [activeItemId, setActiveItemId] = useState(window.location.pathname === '/orders' ? 'orders' : window.location.pathname === '/products' ? 'products' : window.location.pathname === '/store' ? 'store' : window.location.pathname === '/inventory' ? 'inventory' : window.location.pathname === '/settlements' ? 'settlements' : window.location.pathname === '/gst-khata' ? 'gst-khata' : window.location.pathname === '/customers' ? 'customers' : window.location.pathname === '/procurement' ? 'procurement' : window.location.pathname === '/fresh' ? 'fresh' : window.location.pathname === '/verticals' ? 'verticals' : window.location.pathname === '/workforce' ? 'workforce' : 'overview');
-  useEffect(() => { const sync = () => setActiveItemId(window.location.pathname === '/orders' ? 'orders' : window.location.pathname === '/products' ? 'products' : window.location.pathname === '/store' ? 'store' : window.location.pathname === '/inventory' ? 'inventory' : window.location.pathname === '/settlements' ? 'settlements' : window.location.pathname === '/gst-khata' ? 'gst-khata' : window.location.pathname === '/customers' ? 'customers' : window.location.pathname === '/procurement' ? 'procurement' : window.location.pathname === '/fresh' ? 'fresh' : window.location.pathname === '/verticals' ? 'verticals' : window.location.pathname === '/workforce' ? 'workforce' : 'overview'); window.addEventListener('popstate', sync); if (!['/', '/orders', '/products', '/store', '/inventory', '/settlements', '/gst-khata', '/customers', '/procurement', '/fresh', '/verticals', '/workforce'].includes(window.location.pathname)) window.history.replaceState(null, '', '/'); return () => window.removeEventListener('popstate', sync); }, []);
+  const resolveVendorItem = (p: string) => (p === '/analytics' || p.startsWith('/analytics/') ? 'analytics' : p === '/orders' ? 'orders' : p === '/products' ? 'products' : p === '/store' ? 'store' : p === '/inventory' ? 'inventory' : p === '/settlements' ? 'settlements' : p === '/gst-khata' ? 'gst-khata' : p === '/customers' ? 'customers' : p === '/procurement' ? 'procurement' : p === '/fresh' ? 'fresh' : p === '/verticals' ? 'verticals' : p === '/workforce' ? 'workforce' : 'overview');
+  const [pathname, setPathname] = useState(window.location.pathname);
+  const activeItemId = resolveVendorItem(pathname);
+  useEffect(() => { const sync = () => setPathname(window.location.pathname); window.addEventListener('popstate', sync); return () => window.removeEventListener('popstate', sync); }, []);
   const canViewOrders = Boolean(user.communityId) && user.permissions?.includes('View Marketplace') === true;
-  function navigate(item: { id: string; href?: string }) { if (!item.href) return; window.history.pushState(null, '', item.href); setActiveItemId(item.id); }
+  function navigate(item: { id?: string; href?: string }) { if (!item.href) return; window.history.pushState(null, '', item.href); setPathname(item.href); }
   return (
     <PortalAccessProvider
       portal="vendor"
@@ -59,7 +63,7 @@ function VendorWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(
         onNavigate={navigate}
         headerActions={<div className="flex items-center gap-3"><Badge variant="success">{user.vendorId ? `Vendor #${user.vendorId}` : 'Vendor access verified'}</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
       >
-        {activeItemId === 'orders' ? canViewOrders ? <OrdersPage /> : <PageHeader title="Orders unavailable" description="Select a community and obtain View Marketplace permission to access seller orders." /> : activeItemId === 'products' ? <ProductsPage canManage={user.permissions?.includes('Create Listing') === true} canDelete={user.permissions?.includes('Delete Listing') === true} /> : activeItemId === 'store' ? <StorePage canManage={user.permissions?.includes('Create Listing') === true} /> : activeItemId === 'inventory' ? <InventoryPage canManage={user.permissions?.includes('Manage Commerce Inventory') === true} /> : activeItemId === 'settlements' ? <SettlementsPage /> : activeItemId === 'gst-khata' ? <VendorFinanceGstPage /> : activeItemId === 'customers' ? <CustomersPage /> : activeItemId === 'procurement' ? <ProcurementPage /> : activeItemId === 'fresh' ? <VendorFreshPage vendorIdProp={user.vendorId ? Number(user.vendorId) : null} /> : activeItemId === 'verticals' ? <VendorVerticalsPage /> : activeItemId === 'workforce' ? <WorkforcePage /> : <>
+        {activeItemId === 'analytics' ? <PortalAnalyticsHubView client={analyticsApi} pathname={pathname} onNavigate={(href) => navigate({ href })} title="Vendor & Store Analytics" description="Orders, fulfillment velocity, active listings, and commerce performance." /> : activeItemId === 'orders' ? canViewOrders ? <OrdersPage /> : <PageHeader title="Orders unavailable" description="Select a community and obtain View Marketplace permission to access seller orders." /> : activeItemId === 'products' ? <ProductsPage canManage={user.permissions?.includes('Create Listing') === true} canDelete={user.permissions?.includes('Delete Listing') === true} /> : activeItemId === 'store' ? <StorePage canManage={user.permissions?.includes('Create Listing') === true} /> : activeItemId === 'inventory' ? <InventoryPage canManage={user.permissions?.includes('Manage Commerce Inventory') === true} /> : activeItemId === 'settlements' ? <SettlementsPage /> : activeItemId === 'gst-khata' ? <VendorFinanceGstPage /> : activeItemId === 'customers' ? <CustomersPage /> : activeItemId === 'procurement' ? <ProcurementPage /> : activeItemId === 'fresh' ? <VendorFreshPage vendorIdProp={user.vendorId ? Number(user.vendorId) : null} /> : activeItemId === 'verticals' ? <VendorVerticalsPage /> : activeItemId === 'workforce' ? <WorkforcePage /> : <>
           <PageHeader title={portalName} description="Seller workspace for your Mana vendor account." />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Account" value={user.fullName || user.email || user.userId} />
