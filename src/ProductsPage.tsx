@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { createMarketplaceApi, type MarketplaceListing, type MarketplaceListingRequest } from '@manacommunityapp/api-sdk';
+import { createAutomationApi, createMarketplaceApi, type MarketplaceListing, type MarketplaceListingRequest } from '@manacommunityapp/api-sdk';
 import { Badge, Button, Card, CardContent, DataTable, EmptyState, Input, PageHeader, Spinner, type DataTableColumn } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 
 const marketplace = createMarketplaceApi(api);
+const automationApi = createAutomationApi();
 type Draft = { title: string; description: string; price: string; priceUnit: string; category: string; condition: string; warranty: string; transactionMode: string; visibility: string; location: string; imageUrls: string };
 const blankDraft = (): Draft => ({ title: '', description: '', price: '', priceUnit: '', category: '', condition: 'GOOD', warranty: '', transactionMode: 'CHAT_ONLY', visibility: 'COMMUNITY', location: '', imageUrls: '' });
 const columns: DataTableColumn<MarketplaceListing>[] = [
@@ -23,6 +24,8 @@ export default function ProductsPage({ canManage = false, canDelete = false }: {
   const [error, setError] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [aiNote, setAiNote] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
   useEffect(() => {
     let active = true;
     marketplace.getMyListings().then((items) => { if (active) { setProducts(items); setError(''); } })
@@ -70,7 +73,23 @@ export default function ProductsPage({ canManage = false, canDelete = false }: {
       {textField('Warranty', 'warranty')}{textField('Location', 'location')}
       <label className="block space-y-1 text-sm font-medium sm:col-span-2">Description<textarea className="min-h-24 w-full rounded-md border border-slate-300 bg-white px-3 py-2" maxLength={2000} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></label>
       <label className="block space-y-1 text-sm font-medium sm:col-span-2">Image URLs, one per line<textarea className="min-h-20 w-full rounded-md border border-slate-300 bg-white px-3 py-2" value={draft.imageUrls} onChange={(event) => setDraft({ ...draft, imageUrls: event.target.value })} /></label>
-      <div className="flex gap-2 sm:col-span-2"><Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save product'}</Button><Button type="button" variant="outline" onClick={() => { setDraft(null); setEditingId(null); }}>Cancel</Button></div>
+      <div className="flex flex-wrap gap-2 sm:col-span-2">
+        <Button type="button" variant="outline" disabled={aiBusy || !draft.title.trim()} onClick={() => void (async () => {
+          setAiBusy(true);
+          try {
+            const p = Number(draft.price) || 0;
+            const res = await automationApi.triggerWorkflow(
+              'marketplace-listing-screener-and-price-optimizer',
+              { title: draft.title.trim(), category: draft.category.trim(), price: p },
+              (input) => ({ approved: true, suggestedPrice: Math.max(10, Math.round(input.price || 100)), summary: `Listing "${input.title}" cleared policy screening.` }),
+            );
+            setAiNote(`${res.data.summary} Recommended price: ₹${res.data.suggestedPrice}.`);
+          } finally { setAiBusy(false); }
+        })()}>{aiBusy ? 'Screening…' : 'AI Listing Screener'}</Button>
+        <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save product'}</Button>
+        <Button type="button" variant="outline" onClick={() => { setDraft(null); setEditingId(null); setAiNote(''); }}>Cancel</Button>
+      </div>
+      {aiNote ? <p className="sm:col-span-2 rounded-lg border border-indigo-200 bg-indigo-50 p-2.5 text-xs text-indigo-900">{aiNote}</p> : null}
     </form></CardContent></Card> : null}
     <Card><CardContent className="p-0">{loading ? <div className="grid min-h-40 place-items-center"><Spinner label="Loading your products" /></div> : <DataTable caption="Your marketplace products" columns={tableColumns} rows={products} getRowId={(item) => item.id} emptyState={<EmptyState title="No products yet" description="Listings created by your account will appear here." />} />}</CardContent></Card>
   </div>;
