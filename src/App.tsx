@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AppShell, Badge, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, PortalAnalyticsHubView, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { AppShell, Badge, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, PortalAnalyticsHubView, Spinner, StatCard, UserProfileMenu } from '@manacommunityapp/ui-kit';
 import OrdersPage from './OrdersPage';
 import ProductsPage from './ProductsPage';
 import StorePage from './StorePage';
@@ -58,12 +58,23 @@ function VendorWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(
       denied={(decision) => <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Vendor workspace unavailable" description={decision.message} />{decision.reason === 'role_or_permission_required' ? <MyAccessView client={myAccess} /> : null}<Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>}
     >
       <AppShell
-        brand={<span className="font-bold text-emerald-700">Mana</span>}
+        brand={<span className="font-bold tracking-tight text-white">Mana</span>}
         portalName={portalName}
+        sidebarVariant="brand"
         activeItemId={activeItemId}
         navGroups={navGroups.map((group) => ({ ...group, items: group.items.map((item) => item.id === 'orders' ? { ...item, disabled: !canViewOrders } : item.id === 'settlements' ? { ...item, disabled: !caps.canViewSettlements } : item.id === 'customers' ? { ...item, disabled: !caps.canViewCustomers } : item) }))}
         onNavigate={navigate}
-        headerActions={<div className="flex items-center gap-3"><Badge variant="success">{user.vendorId ? `Vendor #${user.vendorId}` : 'Vendor access verified'}</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
+        headerActions={<Badge variant="success">{user.vendorId ? `Vendor #${user.vendorId}` : 'Vendor access verified'}</Badge>}
+        userMenu={
+          <UserProfileMenu
+            name={user.fullName || user.email || String(user.userId)}
+            email={user.email}
+            roleLabel={user.role || 'Vendor'}
+            contextLabel={user.vendorId ? `Vendor #${user.vendorId}` : 'Vendor access verified'}
+            onLogout={onLogout}
+            busy={busy}
+          />
+        }
       >
         {activeItemId === 'analytics' ? <PortalAnalyticsHubView client={analyticsApi} pathname={pathname} onNavigate={(href) => navigate({ href })} title="Vendor & Store Analytics" description="Orders, fulfillment velocity, active listings, and commerce performance." /> : activeItemId === 'orders' ? canViewOrders ? <OrdersPage /> : <PageHeader title="Orders unavailable" description="Select a community and obtain View Marketplace permission to access seller orders." /> : activeItemId === 'products' ? <ProductsPage canManage={caps.canCreateListing} canDelete={caps.canDeleteListing} /> : activeItemId === 'store' ? <StorePage canManage={caps.canCreateListing} /> : activeItemId === 'inventory' ? <InventoryPage canManage={caps.canManageInventory} /> : activeItemId === 'settlements' ? <SettlementsPage /> : activeItemId === 'gst-khata' ? <VendorFinanceGstPage /> : activeItemId === 'customers' ? <CustomersPage /> : activeItemId === 'procurement' ? <ProcurementPage /> : activeItemId === 'fresh' ? <VendorFreshPage vendorIdProp={user.vendorId ? Number(user.vendorId) : null} /> : activeItemId === 'verticals' ? <VendorVerticalsPage /> : activeItemId === 'workforce' ? <WorkforcePage /> : <>
           <PageHeader title={portalName} description="Seller workspace for your Mana vendor account." />
