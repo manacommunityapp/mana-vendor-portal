@@ -34,30 +34,37 @@ export default function VendorFinanceGstPage() {
   const [invoiceAmt, setInvoiceAmt] = useState('');
   const [khataParty, setKhataParty] = useState('');
 
+  const [gstAccessError, setGstAccessError] = useState('');
+
   const loadAll = useCallback(async () => {
     setLoading(true);
+    setGstAccessError('');
     try {
-      const res = await Promise.allSettled([
+      const [profileRes, khataRes, statsRes, bookingsRes, dealsRes, settlementsRes] = await Promise.allSettled([
         ext.getVendorGstProfile(),
-        ext.getVendorGstSummary(),
-        ext.listVendorGstInvoices(),
         ext.listVendorKhataParties(),
         ext.getVendorKhataStats(),
         ext.listVendorBookings(),
         ext.listVendorGroupBuyDeals(),
         ext.listVendorGroupBuySettlements(),
       ]);
-      if (res[0].status === 'fulfilled') {
-        setGstProfile(res[0].value);
-        if (res[0].value.gstin) setGstin(String(res[0].value.gstin));
+      if (profileRes.status === 'fulfilled') {
+        setGstProfile(profileRes.value);
+        if (profileRes.value.gstin) setGstin(String(profileRes.value.gstin));
+        const [summaryRes, invoicesRes] = await Promise.allSettled([
+          ext.getVendorGstSummary(),
+          ext.listVendorGstInvoices(),
+        ]);
+        if (summaryRes.status === 'fulfilled') setGstSummary(summaryRes.value);
+        if (invoicesRes.status === 'fulfilled') setInvoices(invoicesRes.value);
+      } else {
+        setGstAccessError(profileRes.reason instanceof Error ? profileRes.reason.message : 'Only a registered vendor can manage GST invoices.');
       }
-      if (res[1].status === 'fulfilled') setGstSummary(res[1].value);
-      if (res[2].status === 'fulfilled') setInvoices(res[2].value);
-      if (res[3].status === 'fulfilled') setKhataParties(res[3].value);
-      if (res[4].status === 'fulfilled') setKhataStats(res[4].value);
-      if (res[5].status === 'fulfilled') setBookings(res[5].value);
-      if (res[6].status === 'fulfilled') setDeals(res[6].value);
-      if (res[7].status === 'fulfilled') setSettlements(res[7].value);
+      if (khataRes.status === 'fulfilled') setKhataParties(khataRes.value);
+      if (statsRes.status === 'fulfilled') setKhataStats(statsRes.value);
+      if (bookingsRes.status === 'fulfilled') setBookings(bookingsRes.value);
+      if (dealsRes.status === 'fulfilled') setDeals(dealsRes.value);
+      if (settlementsRes.status === 'fulfilled') setSettlements(settlementsRes.value);
     } finally {
       setLoading(false);
     }
@@ -112,6 +119,9 @@ export default function VendorFinanceGstPage() {
 
       {!loading && tab === 'gst' && (
         <div className="space-y-4">
+          {gstAccessError ? (
+            <NotificationBanner variant="info">GST billing requires a registered vendor account in this community ({gstAccessError}).</NotificationBanner>
+          ) : null}
           <Card>
             <CardHeader><CardTitle>GSTIN & Invoice Issuance</CardTitle></CardHeader>
             <CardContent className="space-y-3">

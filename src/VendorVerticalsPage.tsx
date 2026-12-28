@@ -44,13 +44,35 @@ export default function VendorVerticalsPage() {
         <div className="grid gap-4 md:grid-cols-2">
           <Card><CardContent className="space-y-2 p-5">
             <h2 className="font-semibold">Fresh Kitchen Meal Plans ({plans.length})</h2>
-            {plans.map((p) => <div key={p.id} className="flex justify-between rounded border p-2.5 text-sm"><span>{p.title}</span><Badge>₹{p.price}</Badge></div>)}
+            {plans.map((p, idx) => {
+              const row = p as unknown as Record<string, unknown>;
+              const title = String(row.name ?? row.title ?? 'Meal Plan');
+              const price = row.pricePerMeal ?? row.price ?? 0;
+              return <div key={String(row.id ?? idx)} className="flex justify-between rounded border p-2.5 text-sm"><span>{title}</span><Badge>₹{String(price)}</Badge></div>;
+            })}
           </CardContent></Card>
           <Card><CardContent className="space-y-2 p-5">
             <h2 className="font-semibold">AdTech & Vouchers ({campaigns.length + vouchers.length})</h2>
-            {campaigns.map((c) => <div key={c.id} className="flex justify-between rounded border p-2.5 text-sm"><span>{c.title}</span><Badge>{c.status || 'ACTIVE'}</Badge></div>)}
-            {vouchers.map((v) => <div key={v.id} className="flex justify-between rounded border p-2.5 text-sm"><span>{v.title} ({v.code})</span><Badge variant="success">₹{v.discountValue}</Badge></div>)}
-            {jewellers.map((j) => <div key={j.id} className="flex justify-between rounded border p-2.5 text-sm"><span>{j.businessName}</span><Badge>Jewellery</Badge></div>)}
+            {campaigns.map((c, idx) => {
+              const row = c as unknown as Record<string, unknown>;
+              const key = String(row.campaignId ?? row.id ?? `campaign-${idx}`);
+              const label = String(row.name ?? row.title ?? row.brandName ?? 'Campaign');
+              const status = String(row.status ?? 'ACTIVE');
+              return <div key={key} className="flex justify-between rounded border p-2.5 text-sm"><span>{label}</span><Badge>{status}</Badge></div>;
+            })}
+            {vouchers.map((v, idx) => {
+              const row = v as unknown as Record<string, unknown>;
+              const key = String(row.id ?? row.campaignId ?? `voucher-${idx}`);
+              const title = String(row.productName ?? row.title ?? row.campaignName ?? 'Voucher');
+              const suffix = row.code ?? row.brandName;
+              const badge = row.discountValue != null ? `₹${String(row.discountValue)}` : String(row.status ?? 'ACTIVE');
+              return <div key={key} className="flex justify-between rounded border p-2.5 text-sm"><span>{suffix ? `${title} (${String(suffix)})` : title}</span><Badge variant="success">{badge}</Badge></div>;
+            })}
+            {jewellers.map((j, idx) => {
+              const row = j as unknown as Record<string, unknown>;
+              const label = String(row.shopName ?? row.businessName ?? 'Jeweller');
+              return <div key={String(row.id ?? `jeweller-${idx}`)} className="flex justify-between rounded border p-2.5 text-sm"><span>{label}</span><Badge>Jewellery</Badge></div>;
+            })}
           </CardContent></Card>
         </div>
       )}
