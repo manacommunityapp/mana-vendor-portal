@@ -5,6 +5,10 @@ import { getVendorCapabilities, resolveVendorItem } from '../src/lib/access.ts';
 describe('vendor routing', () => {
   it('maps seller routes and analytics subpaths', () => {
     assert.equal(resolveVendorItem('/orders'), 'orders');
+    assert.equal(resolveVendorItem('/promotions'), 'promotions');
+    assert.equal(resolveVendorItem('/flash-sales'), 'flash-sales');
+    assert.equal(resolveVendorItem('/disputes'), 'disputes');
+    assert.equal(resolveVendorItem('/loyalty'), 'loyalty');
     assert.equal(resolveVendorItem('/gst-khata'), 'gst-khata');
     assert.equal(resolveVendorItem('/analytics/revenue'), 'analytics');
     assert.equal(resolveVendorItem('/toString'), 'overview');

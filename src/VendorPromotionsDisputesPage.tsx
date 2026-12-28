@@ -1,0 +1,383 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  NotificationBanner,
+  PageHeader,
+  Spinner,
+  StatCard,
+} from '@manacommunityapp/ui-kit';
+import { api } from './lib/api';
+
+export type PromoTab = 'coupons' | 'flash-sales' | 'disputes' | 'loyalty';
+type AnyRec = Record<string, unknown>;
+
+const TABS: { id: PromoTab; label: string }[] = [
+  { id: 'coupons', label: 'Coupons' },
+  { id: 'flash-sales', label: 'Flash Sales' },
+  { id: 'disputes', label: 'Disputes' },
+  { id: 'loyalty', label: 'Loyalty Programs' },
+];
+
+function asList(value: unknown): AnyRec[] {
+  if (Array.isArray(value)) return value as AnyRec[];
+  if (value && typeof value === 'object') {
+    const obj = value as { data?: unknown; content?: unknown };
+    if (Array.isArray(obj.data)) return obj.data as AnyRec[];
+    if (Array.isArray(obj.content)) return obj.content as AnyRec[];
+  }
+  return [];
+}
+
+function textOf(row: AnyRec, ...keys: string[]): string {
+  for (const key of keys) {
+    const v = row[key];
+    if (v !== undefined && v !== null && String(v).trim() !== '') return String(v);
+  }
+  return '—';
+}
+
+export default function VendorPromotionsDisputesPage({
+  initialTab = 'coupons',
+  canManageOrders = false,
+  canManageDisputes = false,
+}: {
+  initialTab?: PromoTab;
+  canManageOrders?: boolean;
+  canManageDisputes?: boolean;
+}) {
+  const [tab, setTab] = useState<PromoTab>(initialTab);
+  const [coupons, setCoupons] = useState<AnyRec[]>([]);
+  const [flashSales, setFlashSales] = useState<AnyRec[]>([]);
+  const [disputes, setDisputes] = useState<AnyRec[]>([]);
+  const [loyaltyPrograms, setLoyaltyPrograms] = useState<AnyRec[]>([]);
+
+  const [couponCode, setCouponCode] = useState('');
+  const [couponTitle, setCouponTitle] = useState('');
+  const [couponType, setCouponType] = useState<'PERCENT' | 'FLAT'>('PERCENT');
+  const [couponValue, setCouponValue] = useState('10');
+  const [minOrder, setMinOrder] = useState('0');
+
+  const [saleTitle, setSaleTitle] = useState('');
+  const [saleType, setSaleType] = useState<'PERCENT' | 'FLAT'>('PERCENT');
+  const [saleValue, setSaleValue] = useState('15');
+  const [saleStartsAt, setSaleStartsAt] = useState('');
+  const [saleEndsAt, setSaleEndsAt] = useState('');
+
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
+  const [errors, setErrors] = useState<Partial<Record<PromoTab, string>>>({});
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    const nextErrors: Partial<Record<PromoTab, string>> = {};
+    const [cRes, fRes, dRes, lRes] = await Promise.allSettled([
+      canManageOrders ? api.get<unknown>('/v1/commerce/coupons/admin') : Promise.resolve([]),
+      api.get<unknown>(canManageOrders ? '/commerce/flash-sales' : '/commerce/flash-sales/active'),
+      api.get<unknown>(canManageDisputes ? '/marketplace/disputes' : '/marketplace/disputes/mine'),
+      api.get<unknown>('/food/loyalty/programs'),
+    ]);
+
+    if (cRes.status === 'fulfilled') setCoupons(asList(cRes.value));
+    else nextErrors.coupons = cRes.reason instanceof Error ? cRes.reason.message : 'Could not load coupons.';
+
+    if (fRes.status === 'fulfilled') setFlashSales(asList(fRes.value));
+    else nextErrors['flash-sales'] = fRes.reason instanceof Error ? fRes.reason.message : 'Could not load flash sales.';
+
+    if (dRes.status === 'fulfilled') setDisputes(asList(dRes.value));
+    else nextErrors.disputes = dRes.reason instanceof Error ? dRes.reason.message : 'Could not load disputes.';
+
+    if (lRes.status === 'fulfilled') setLoyaltyPrograms(asList(lRes.value));
+    else nextErrors.loyalty = lRes.reason instanceof Error ? lRes.reason.message : 'Could not load loyalty programs.';
+
+    setErrors(nextErrors);
+    setLoading(false);
+  }, [canManageOrders, canManageDisputes]);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  async function runAction(successText: string, fn: () => Promise<unknown>) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await fn();
+      setNotice({ variant: 'success', text: successText });
+      await loadAll();
+    } catch (cause) {
+      setNotice({ variant: 'error', text: cause instanceof Error ? cause.message : 'Action failed. Please try again.' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createCoupon(event: FormEvent) {
+    event.preventDefault();
+    if (!couponCode.trim() || !couponTitle.trim()) return;
+    await runAction(`Coupon ${couponCode.trim().toUpperCase()} created.`, async () => {
+      await api.post('/v1/commerce/coupons/admin', {
+        couponCode: couponCode.trim().toUpperCase(),
+        title: couponTitle.trim(),
+        couponType,
+        value: Number(couponValue) || 0,
+        minOrderAmount: Number(minOrder) || 0,
+        active: true,
+      });
+      setCouponCode('');
+      setCouponTitle('');
+    });
+  }
+
+  async function createFlashSale(event: FormEvent) {
+    event.preventDefault();
+    if (!saleTitle.trim()) return;
+    await runAction('Flash sale created.', async () => {
+      await api.post('/commerce/flash-sales', {
+        title: saleTitle.trim(),
+        discountType: saleType,
+        discountValue: Number(saleValue) || 0,
+        startsAt: saleStartsAt || new Date().toISOString(),
+        endsAt: saleEndsAt || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      });
+      setSaleTitle('');
+    });
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <PageHeader
+          title="Promotions, Disputes & Loyalty"
+          description="Manage seller coupons, flash sales, order disputes, and food loyalty programs."
+        />
+        <Button size="sm" variant="outline" onClick={() => void loadAll()} disabled={loading || busy}>
+          Refresh
+        </Button>
+      </div>
+
+      {notice ? (
+        <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>
+          {notice.text}
+        </NotificationBanner>
+      ) : null}
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Coupons" value={loading ? '…' : String(coupons.length)} />
+        <StatCard label="Flash sales" value={loading ? '…' : String(flashSales.length)} />
+        <StatCard label="Disputes" value={loading ? '…' : String(disputes.length)} />
+        <StatCard label="Loyalty programs" value={loading ? '…' : String(loyaltyPrograms.length)} />
+      </div>
+
+      <div role="tablist" aria-label="Promotions sections" className="flex flex-wrap gap-2 border-b border-[var(--border)] pb-3">
+        {TABS.map((item) => {
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(item.id)}
+              className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+                active
+                  ? 'bg-[var(--primary)] text-white shadow-xs'
+                  : 'border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--muted)]'
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {loading ? (
+        <Card><CardContent className="grid min-h-36 place-items-center p-6"><Spinner label="Loading promotions and disputes" /></CardContent></Card>
+      ) : null}
+
+      {!loading && tab === 'coupons' ? (
+        <div className="space-y-4">
+          {canManageOrders ? (
+            <Card>
+              <CardHeader><CardTitle>Create Coupon</CardTitle></CardHeader>
+              <CardContent>
+                <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6" onSubmit={(e) => void createCoupon(e)}>
+                  <Input required placeholder="Code (e.g. SAVE10)" value={couponCode} onChange={(e) => setCouponCode(e.target.value)} />
+                  <Input required placeholder="Title" value={couponTitle} onChange={(e) => setCouponTitle(e.target.value)} />
+                  <select
+                    aria-label="Coupon type"
+                    className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm"
+                    value={couponType}
+                    onChange={(e) => setCouponType(e.target.value as 'PERCENT' | 'FLAT')}
+                  >
+                    <option value="PERCENT">Percent (%)</option>
+                    <option value="FLAT">Flat (₹)</option>
+                  </select>
+                  <Input required type="number" min="1" placeholder="Value" value={couponValue} onChange={(e) => setCouponValue(e.target.value)} />
+                  <Input type="number" min="0" placeholder="Min order" value={minOrder} onChange={(e) => setMinOrder(e.target.value)} />
+                  <Button type="submit" disabled={busy}>Create coupon</Button>
+                </form>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card><CardContent className="p-4 text-sm text-[var(--muted-foreground)]">Managing commerce coupons requires <strong>Manage Commerce Orders</strong> permission.</CardContent></Card>
+          )}
+
+          {errors.coupons ? (
+            <Card><CardContent className="p-5 text-sm text-amber-800">{errors.coupons}</CardContent></Card>
+          ) : coupons.length === 0 ? (
+            <Card><CardContent className="p-6"><EmptyState title="No coupons configured" description="Discount codes created for your store appear here." /></CardContent></Card>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {coupons.map((c, idx) => {
+                const id = Number(c.id);
+                return (
+                  <Card key={String(id || idx)}>
+                    <CardContent className="space-y-2 p-5 text-sm">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-mono font-bold text-[var(--primary)]">{textOf(c, 'couponCode', 'code')}</p>
+                          <p className="font-semibold">{textOf(c, 'title')}</p>
+                        </div>
+                        <Badge variant={c.active ? 'success' : 'default'}>{c.active ? 'Active' : 'Inactive'}</Badge>
+                      </div>
+                      <p className="text-xs text-[var(--muted-foreground)]">
+                        {textOf(c, 'couponType')} · Value: {textOf(c, 'value')} · Used: {textOf(c, 'usedCount') === '—' ? 0 : textOf(c, 'usedCount')}
+                      </p>
+                      {canManageOrders && id ? (
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Coupon deleted.', () => api.delete(`/v1/commerce/coupons/admin/${id}`))}>
+                          Delete
+                        </Button>
+                      ) : null}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {!loading && tab === 'flash-sales' ? (
+        <div className="space-y-4">
+          {canManageOrders ? (
+            <Card>
+              <CardHeader><CardTitle>Launch Flash Sale</CardTitle></CardHeader>
+              <CardContent>
+                <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6" onSubmit={(e) => void createFlashSale(e)}>
+                  <Input required className="lg:col-span-2" placeholder="Flash sale title" value={saleTitle} onChange={(e) => setSaleTitle(e.target.value)} />
+                  <select
+                    aria-label="Discount type"
+                    className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm"
+                    value={saleType}
+                    onChange={(e) => setSaleType(e.target.value as 'PERCENT' | 'FLAT')}
+                  >
+                    <option value="PERCENT">Percent (%)</option>
+                    <option value="FLAT">Flat (₹)</option>
+                  </select>
+                  <Input required type="number" min="1" placeholder="Discount" value={saleValue} onChange={(e) => setSaleValue(e.target.value)} />
+                  <Input type="datetime-local" aria-label="Starts at" value={saleStartsAt} onChange={(e) => setSaleStartsAt(e.target.value)} />
+                  <Input type="datetime-local" aria-label="Ends at" value={saleEndsAt} onChange={(e) => setSaleEndsAt(e.target.value)} />
+                  <div className="sm:col-span-2 lg:col-span-6">
+                    <Button type="submit" size="sm" disabled={busy}>Create flash sale</Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {errors['flash-sales'] ? (
+            <Card><CardContent className="p-5 text-sm text-amber-800">{errors['flash-sales']}</CardContent></Card>
+          ) : flashSales.length === 0 ? (
+            <Card><CardContent className="p-6"><EmptyState title="No flash sales right now" description="Time-limited store promotions appear here." /></CardContent></Card>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {flashSales.map((fs, idx) => {
+                const saleId = Number(fs.id ?? fs.saleId);
+                const status = textOf(fs, 'status');
+                return (
+                  <Card key={String(saleId || idx)}>
+                    <CardContent className="space-y-2 p-5 text-sm">
+                      <div className="flex items-start justify-between gap-2">
+                        <h2 className="font-semibold">{textOf(fs, 'title', 'name')}</h2>
+                        <Badge variant="warning">{status === '—' ? 'Active' : status}</Badge>
+                      </div>
+                      <p className="text-xs text-[var(--muted-foreground)]">
+                        {textOf(fs, 'discountType')} {textOf(fs, 'discountValue')} · {textOf(fs, 'startsAt')} → {textOf(fs, 'endsAt')}
+                      </p>
+                      {canManageOrders && saleId && status.toUpperCase() !== 'CANCELLED' ? (
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Flash sale cancelled.', () => api.post(`/commerce/flash-sales/${saleId}/cancel`))}>
+                          Cancel sale
+                        </Button>
+                      ) : null}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {!loading && tab === 'disputes' ? (
+        errors.disputes ? (
+          <Card><CardContent className="p-5 text-sm text-amber-800">{errors.disputes}</CardContent></Card>
+        ) : disputes.length === 0 ? (
+          <Card><CardContent className="p-6"><EmptyState title="No disputes found" description="Order and marketplace disputes linked to your account appear here." /></CardContent></Card>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {disputes.map((d, idx) => {
+              const id = Number(d.id);
+              const status = textOf(d, 'status').toUpperCase();
+              return (
+                <Card key={String(id || idx)}>
+                  <CardContent className="space-y-2 p-5 text-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <h2 className="font-semibold">{textOf(d, 'reason', 'title', 'disputeType')}</h2>
+                      <Badge variant={status === 'RESOLVED' ? 'success' : 'warning'}>{status}</Badge>
+                    </div>
+                    {d.description ? <p className="text-[var(--muted-foreground)]">{String(d.description)}</p> : null}
+                    <p className="text-xs text-[var(--muted-foreground)]">Order / Listing: {textOf(d, 'orderId', 'listingId', 'listingTitle')}</p>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )
+      ) : null}
+
+      {!loading && tab === 'loyalty' ? (
+        errors.loyalty ? (
+          <Card><CardContent className="p-5 text-sm text-amber-800">{errors.loyalty}</CardContent></Card>
+        ) : loyaltyPrograms.length === 0 ? (
+          <Card><CardContent className="p-6"><EmptyState title="No loyalty programs" description="Partner loyalty programs appear here once configured." /></CardContent></Card>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {loyaltyPrograms.map((lp, idx) => (
+              <Card key={String(lp.id ?? idx)}>
+                <CardContent className="space-y-2 p-5 text-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 className="font-semibold">{textOf(lp, 'name', 'title')}</h2>
+                    <Badge variant="success">{textOf(lp, 'status') === '—' ? 'Active' : textOf(lp, 'status')}</Badge>
+                  </div>
+                  <p className="text-xs text-[var(--muted-foreground)]">{textOf(lp, 'description', 'rewardRule')}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )
+      ) : null}
+    </div>
+  );
+}
