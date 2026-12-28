@@ -15,6 +15,7 @@ import VendorVerticalsPage from './VendorVerticalsPage';
 import VendorFreshPage from './VendorFreshPage';
 import VendorFinanceGstPage from './VendorFinanceGstPage';
 import VendorPromotionsDisputesPage from './VendorPromotionsDisputesPage';
+import VendorFulfillmentOpsPage, { type FulfillmentOpsTab } from './VendorFulfillmentOpsPage';
 import { api, onUnauthorized } from './lib/api';
 import { getVendorCapabilities, resolveVendorItem } from './lib/access';
 import './index.css';
@@ -34,6 +35,10 @@ const navGroups = [{ id: 'store', title: 'Seller workspace', items: [
   { id: 'settlements', label: 'Settlements', href: '/settlements' },
   { id: 'promotions', label: 'Coupons & Promotions', href: '/promotions' },
   { id: 'disputes', label: 'Disputes', href: '/disputes' },
+  { id: 'pickup-scanner', label: 'Pickup Verify', href: '/pickup-scanner' },
+  { id: 'bulk-orders', label: 'Bulk Orders', href: '/bulk-orders' },
+  { id: 'commission-rules', label: 'Commission Rules', href: '/commission-rules' },
+  { id: 'capacity', label: 'Production Capacity', href: '/capacity' },
   { id: 'gst-khata', label: 'GST, Khata & Group-Buy', href: '/gst-khata' },
   { id: 'procurement', label: 'Society Procurement', href: '/procurement' },
   { id: 'fresh', label: 'Mana Fresh Ops', href: '/fresh' },
@@ -81,7 +86,7 @@ function VendorWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(
           />
         }
       >
-        {activeItemId === 'analytics' ? <PortalAnalyticsHubView client={analyticsApi} pathname={pathname} onNavigate={(href) => navigate({ href })} title="Vendor & Store Analytics" description="Orders, fulfillment velocity, active listings, and commerce performance." /> : activeItemId === 'orders' ? canViewOrders ? <OrdersPage /> : <PageHeader title="Orders unavailable" description="Select a community and obtain View Marketplace permission to access seller orders." /> : activeItemId === 'products' ? <ProductsPage canManage={caps.canCreateListing} canDelete={caps.canDeleteListing} /> : activeItemId === 'store' ? <StorePage canManage={caps.canCreateListing} /> : activeItemId === 'inventory' ? <InventoryPage canManage={caps.canManageInventory} /> : activeItemId === 'settlements' ? <SettlementsPage /> : activeItemId === 'promotions' || activeItemId === 'flash-sales' || activeItemId === 'disputes' || activeItemId === 'loyalty' ? <VendorPromotionsDisputesPage initialTab={activeItemId === 'promotions' ? 'coupons' : activeItemId} canManageOrders={canManageOrders} canManageDisputes={canManageDisputes} /> : activeItemId === 'gst-khata' ? <VendorFinanceGstPage /> : activeItemId === 'customers' ? <CustomersPage /> : activeItemId === 'procurement' ? <ProcurementPage /> : activeItemId === 'fresh' ? <VendorFreshPage vendorIdProp={user.vendorId ? Number(user.vendorId) : null} /> : activeItemId === 'verticals' ? <VendorVerticalsPage /> : activeItemId === 'workforce' ? <WorkforcePage /> : <>
+        {activeItemId === 'analytics' ? <PortalAnalyticsHubView client={analyticsApi} pathname={pathname} onNavigate={(href) => navigate({ href })} title="Vendor & Store Analytics" description="Orders, fulfillment velocity, active listings, and commerce performance." /> : activeItemId === 'orders' ? canViewOrders ? <OrdersPage /> : <PageHeader title="Orders unavailable" description="Select a community and obtain View Marketplace permission to access seller orders." /> : activeItemId === 'products' ? <ProductsPage canManage={caps.canCreateListing} canDelete={caps.canDeleteListing} /> : activeItemId === 'store' ? <StorePage canManage={caps.canCreateListing} /> : activeItemId === 'inventory' ? <InventoryPage canManage={caps.canManageInventory} /> : activeItemId === 'settlements' ? <SettlementsPage /> : activeItemId === 'promotions' || activeItemId === 'flash-sales' || activeItemId === 'disputes' || activeItemId === 'loyalty' ? <VendorPromotionsDisputesPage initialTab={activeItemId === 'promotions' ? 'coupons' : activeItemId} canManageOrders={canManageOrders} canManageDisputes={canManageDisputes} /> : activeItemId === 'pickup-scanner' || activeItemId === 'bulk-orders' || activeItemId === 'commission-rules' || activeItemId === 'capacity' ? <VendorFulfillmentOpsPage vendorId={user.vendorId ? Number(user.vendorId) : null} canManageOrders={canManageOrders} initialTab={activeItemId as FulfillmentOpsTab} /> : activeItemId === 'gst-khata' ? <VendorFinanceGstPage /> : activeItemId === 'customers' ? <CustomersPage /> : activeItemId === 'procurement' ? <ProcurementPage /> : activeItemId === 'fresh' ? <VendorFreshPage vendorIdProp={user.vendorId ? Number(user.vendorId) : null} /> : activeItemId === 'verticals' ? <VendorVerticalsPage /> : activeItemId === 'workforce' ? <WorkforcePage /> : <>
           <PageHeader title={portalName} description="Seller workspace for your Mana vendor account." />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Account" value={user.fullName || user.email || user.userId} />

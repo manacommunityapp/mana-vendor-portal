@@ -9,6 +9,9 @@ describe('vendor routing', () => {
     assert.equal(resolveVendorItem('/flash-sales'), 'flash-sales');
     assert.equal(resolveVendorItem('/disputes'), 'disputes');
     assert.equal(resolveVendorItem('/loyalty'), 'loyalty');
+    for (const route of ['/pickup-scanner', '/bulk-orders', '/commission-rules', '/capacity']) {
+      assert.equal(resolveVendorItem(route), route.slice(1));
+    }
     assert.equal(resolveVendorItem('/gst-khata'), 'gst-khata');
     assert.equal(resolveVendorItem('/analytics/revenue'), 'analytics');
     assert.equal(resolveVendorItem('/toString'), 'overview');
