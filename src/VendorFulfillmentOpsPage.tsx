@@ -15,6 +15,7 @@ import {
   StatCard,
 } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { localDate } from './lib/dates';
 
 export type FulfillmentOpsTab = 'pickup-scanner' | 'bulk-orders' | 'commission-rules' | 'capacity';
 
@@ -76,7 +77,7 @@ export default function VendorFulfillmentOpsPage({
 
   // Capacity form
   const [productId, setProductId] = useState('');
-  const [productionDate, setProductionDate] = useState(new Date().toISOString().slice(0, 10));
+  const [productionDate, setProductionDate] = useState(() => localDate());
   const [maxCapacity, setMaxCapacity] = useState('50');
 
   useEffect(() => {

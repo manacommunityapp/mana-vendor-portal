@@ -78,12 +78,11 @@ export default function ProductsPage({ canManage = false, canDelete = false }: {
           setAiBusy(true);
           try {
             const p = Number(draft.price) || 0;
-            const res = await automationApi.triggerWorkflow(
+            const res = await automationApi.triggerWorkflow<object, { summary: string; suggestedPrice: number }>(
               'marketplace-listing-screener-and-price-optimizer',
               { title: draft.title.trim(), category: draft.category.trim(), price: p },
-              (input) => ({ approved: true, suggestedPrice: Math.max(10, Math.round(input.price || 100)), summary: `Listing "${input.title}" cleared policy screening.` }),
             );
-            setAiNote(`${res.data.summary} Recommended price: ₹${res.data.suggestedPrice}.`);
+            setAiNote(res.status === 'success' ? `${res.data.summary} Recommended price: ₹${res.data.suggestedPrice}.` : 'The AI listing screener is not available right now, so this listing has not been screened.');
           } finally { setAiBusy(false); }
         })()}>{aiBusy ? 'Screening…' : 'AI Listing Screener'}</Button>
         <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save product'}</Button>

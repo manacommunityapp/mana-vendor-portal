@@ -3,6 +3,8 @@ import { createEcosystemApi } from '@manacommunityapp/api-sdk';
 import type { AdTechCampaignSummary, FoodMealPlanSummary, JewelleryVendorSummary, VoucherSummary } from '@manacommunityapp/types';
 import { Badge, Button, Card, CardContent, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
+import { NO_PROBLEMS, trackLoads } from './lib/loadProblems';
 
 const eco = createEcosystemApi(api);
 
@@ -12,20 +14,23 @@ export default function VendorVerticalsPage() {
   const [vouchers, setVouchers] = useState<VoucherSummary[]>([]);
   const [jewellers, setJewellers] = useState<JewelleryVendorSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
+      const loads = trackLoads();
       const [p, c, v, j] = await Promise.all([
-        eco.getFoodMealPlans().catch(() => []),
-        eco.getAdCampaigns().catch(() => []),
-        eco.getVouchers().catch(() => []),
-        eco.getNearbyJewelleryVendors().catch(() => []),
+        loads.load('meal plans', eco.getFoodMealPlans(), []),
+        loads.load('campaigns', eco.getAdCampaigns(), []),
+        loads.load('vouchers', eco.getVouchers(), []),
+        loads.load('jewellers', eco.getNearbyJewelleryVendors(), []),
       ]);
       setPlans(Array.isArray(p) ? p : []);
       setCampaigns(Array.isArray(c) ? c : []);
       setVouchers(Array.isArray(v) ? v : []);
       setJewellers(Array.isArray(j) ? j : []);
+      setProblems(loads.problems());
     } finally {
       setLoading(false);
     }
@@ -40,6 +45,7 @@ export default function VendorVerticalsPage() {
         description="Manage Fresh Kitchen meal plans, Jewellery storefront listings, and sponsored vouchers."
         actions={<Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}>Refresh</Button>}
       />
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void load()} />}
       {loading ? <Spinner label="Loading vendor verticals" /> : (
         <div className="grid gap-4 md:grid-cols-2">
           <Card><CardContent className="space-y-2 p-5">
