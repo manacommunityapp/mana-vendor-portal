@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { countOf, NO_PROBLEMS, trackLoads } from './lib/loadProblems';
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
 
 const ext = createPortalModulesApi(api);
 type VendorExtTab = 'gst' | 'khata' | 'bookings' | 'group-buying';
@@ -19,6 +21,8 @@ export default function VendorFinanceGstPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
+
+  const [problems, setProblems] = useState(NO_PROBLEMS);
 
   const [gstProfile, setGstProfile] = useState<PortalRecord>({});
   const [gstSummary, setGstSummary] = useState<PortalRecord>({});
@@ -40,31 +44,33 @@ export default function VendorFinanceGstPage() {
     setLoading(true);
     setGstAccessError('');
     try {
-      const [profileRes, khataRes, statsRes, bookingsRes, dealsRes, settlementsRes] = await Promise.allSettled([
-        ext.getVendorGstProfile(),
-        ext.listVendorKhataParties(),
-        ext.getVendorKhataStats(),
-        ext.listVendorBookings(),
-        ext.listVendorGroupBuyDeals(),
-        ext.listVendorGroupBuySettlements(),
+      const loads = trackLoads();
+      const [[profileRes], parties, stats, bookingRows, dealRows, settlementRows] = await Promise.all([
+        Promise.allSettled([ext.getVendorGstProfile()]),
+        loads.load('khata parties', ext.listVendorKhataParties(), []),
+        loads.load('khata totals', ext.getVendorKhataStats(), {}),
+        loads.load('customer bookings', ext.listVendorBookings(), []),
+        loads.load('group-buy deals', ext.listVendorGroupBuyDeals(), []),
+        loads.load('group-buy settlements', ext.listVendorGroupBuySettlements(), []),
       ]);
       if (profileRes.status === 'fulfilled') {
         setGstProfile(profileRes.value);
         if (profileRes.value.gstin) setGstin(String(profileRes.value.gstin));
-        const [summaryRes, invoicesRes] = await Promise.allSettled([
-          ext.getVendorGstSummary(),
-          ext.listVendorGstInvoices(),
+        const [summary, invoiceRows] = await Promise.all([
+          loads.load('GST totals', ext.getVendorGstSummary(), {}),
+          loads.load('GST invoices', ext.listVendorGstInvoices(), []),
         ]);
-        if (summaryRes.status === 'fulfilled') setGstSummary(summaryRes.value);
-        if (invoicesRes.status === 'fulfilled') setInvoices(invoicesRes.value);
+        setGstSummary(summary);
+        setInvoices(invoiceRows);
       } else {
         setGstAccessError(profileRes.reason instanceof Error ? profileRes.reason.message : 'Only a registered vendor can manage GST invoices.');
       }
-      if (khataRes.status === 'fulfilled') setKhataParties(khataRes.value);
-      if (statsRes.status === 'fulfilled') setKhataStats(statsRes.value);
-      if (bookingsRes.status === 'fulfilled') setBookings(bookingsRes.value);
-      if (dealsRes.status === 'fulfilled') setDeals(dealsRes.value);
-      if (settlementsRes.status === 'fulfilled') setSettlements(settlementsRes.value);
+      setKhataParties(parties);
+      setKhataStats(stats);
+      setBookings(bookingRows);
+      setDeals(dealRows);
+      setSettlements(settlementRows);
+      setProblems(loads.problems());
     } finally {
       setLoading(false);
     }
@@ -95,11 +101,13 @@ export default function VendorFinanceGstPage() {
 
       {notice && <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>{notice.text}</NotificationBanner>}
 
+      <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />
+
       <div className="grid gap-4 md:grid-cols-4">
-        <StatCard label="GST Invoices" value={invoices.length} helper={`Taxable: INR ${textOf(gstSummary, 'totalTaxableAmount', 'totalSales')}`} />
-        <StatCard label="Khata Parties" value={khataParties.length} helper={`Receivable: INR ${textOf(khataStats, 'totalReceivable')}`} />
-        <StatCard label="Customer Bookings" value={bookings.length} />
-        <StatCard label="Group-Buy Deals" value={deals.length} helper={`Settlements: ${settlements.length}`} />
+        <StatCard label="GST Invoices" value={gstAccessError ? 'Unavailable' : countOf(problems, invoices.length, 'GST invoices')} helper={`Taxable: INR ${textOf(gstSummary, 'totalTaxableAmount', 'totalSales')}`} />
+        <StatCard label="Khata Parties" value={countOf(problems, khataParties.length, 'khata parties')} helper={`Receivable: INR ${textOf(khataStats, 'totalReceivable')}`} />
+        <StatCard label="Customer Bookings" value={countOf(problems, bookings.length, 'customer bookings')} />
+        <StatCard label="Group-Buy Deals" value={countOf(problems, deals.length, 'group-buy deals')} helper={`Settlements: ${countOf(problems, settlements.length, 'group-buy settlements')}`} />
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -175,7 +183,7 @@ export default function VendorFinanceGstPage() {
 
       {!loading && tab === 'bookings' && (
         <div className="grid gap-3 md:grid-cols-2">
-          {bookings.length === 0 ? <EmptyState title="No bookings yet" description="Scheduled service and product appointments appear here." /> : bookings.map((b, idx) => (
+          {problems.failed.has('customer bookings') ? null : bookings.length === 0 ? <EmptyState title="No bookings yet" description="Scheduled service and product appointments appear here." /> : bookings.map((b, idx) => (
             <Card key={String(b.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
               <div><p className="font-semibold">{textOf(b, 'serviceName', 'customerName')}</p><p className="text-xs text-slate-500">{textOf(b, 'scheduledAt', 'status')}</p></div>
               <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Booking confirmed.', () => ext.updateVendorBookingStatus(String(b.id ?? idx), { status: 'CONFIRMED' }))}>Confirm</Button>

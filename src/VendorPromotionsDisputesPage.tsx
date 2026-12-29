@@ -174,10 +174,10 @@ export default function VendorPromotionsDisputesPage({
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Coupons" value={loading ? '…' : String(coupons.length)} />
-        <StatCard label="Flash sales" value={loading ? '…' : String(flashSales.length)} />
-        <StatCard label="Disputes" value={loading ? '…' : String(disputes.length)} />
-        <StatCard label="Loyalty programs" value={loading ? '…' : String(loyaltyPrograms.length)} />
+        <StatCard label="Coupons" value={loading ? '…' : errors.coupons ? 'Unavailable' : String(coupons.length)} />
+        <StatCard label="Flash sales" value={loading ? '…' : errors['flash-sales'] ? 'Unavailable' : String(flashSales.length)} />
+        <StatCard label="Disputes" value={loading ? '…' : errors.disputes ? 'Unavailable' : String(disputes.length)} />
+        <StatCard label="Loyalty programs" value={loading ? '…' : errors.loyalty ? 'Unavailable' : String(loyaltyPrograms.length)} />
       </div>
 
       <div role="tablist" aria-label="Promotions sections" className="flex flex-wrap gap-2 border-b border-[var(--border)] pb-3">
