@@ -4,7 +4,7 @@ import type { AdTechCampaignSummary, FoodMealPlanSummary, JewelleryVendorSummary
 import { Badge, Button, Card, CardContent, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
-import { NO_PROBLEMS, trackLoads } from './lib/loadProblems';
+import { countOf, NO_PROBLEMS, trackLoads } from './lib/loadProblems';
 
 const eco = createEcosystemApi(api);
 
@@ -49,7 +49,7 @@ export default function VendorVerticalsPage() {
       {loading ? <Spinner label="Loading vendor verticals" /> : (
         <div className="grid gap-4 md:grid-cols-2">
           <Card><CardContent className="space-y-2 p-5">
-            <h2 className="font-semibold">Fresh Kitchen Meal Plans ({plans.length})</h2>
+            <h2 className="font-semibold">Fresh Kitchen Meal Plans ({countOf(problems, plans.length, 'meal plans')})</h2>
             {plans.map((p, idx) => {
               const row = p as unknown as Record<string, unknown>;
               const title = String(row.name ?? row.title ?? 'Meal Plan');
@@ -58,7 +58,7 @@ export default function VendorVerticalsPage() {
             })}
           </CardContent></Card>
           <Card><CardContent className="space-y-2 p-5">
-            <h2 className="font-semibold">AdTech & Vouchers ({campaigns.length + vouchers.length})</h2>
+            <h2 className="font-semibold">AdTech & Vouchers ({countOf(problems, campaigns.length + vouchers.length, 'campaigns', 'vouchers')})</h2>
             {campaigns.map((c, idx) => {
               const row = c as unknown as Record<string, unknown>;
               const key = String(row.campaignId ?? row.id ?? `campaign-${idx}`);
