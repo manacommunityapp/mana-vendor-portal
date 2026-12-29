@@ -20,6 +20,9 @@ import {
   Spinner,
 } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
+import { NO_PROBLEMS, trackLoads } from './lib/loadProblems';
+import { daysFromNow } from './lib/dates';
 
 const supplierApi = createSupplierProcurementApi(api);
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
@@ -30,6 +33,7 @@ type Tab = 'rfqs' | 'auctions' | 'quotes' | 'orders' | 'catalogue' | 'feedback';
 export default function ProcurementPage() {
   const [tab, setTab] = useState<Tab>('rfqs');
   const [loading, setLoading] = useState(true);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -55,16 +59,17 @@ export default function ProcurementPage() {
     setLoading(true);
     setError('');
     try {
+      const loads = trackLoads();
       const me = await supplierApi.me();
       setAccounts(me);
       if (me.length > 0) {
         const [r, a, q, o, p, f] = await Promise.all([
-          supplierApi.openRfqs().catch(() => []),
-          supplierApi.auctions().catch(() => []),
-          supplierApi.myQuotes().catch(() => []),
-          supplierApi.purchaseOrders().catch(() => []),
-          supplierApi.products().catch(() => []),
-          supplierApi.performance().catch(() => []),
+          loads.load('open requests', supplierApi.openRfqs(), []),
+          loads.load('auctions', supplierApi.auctions(), []),
+          loads.load('your quotes', supplierApi.myQuotes(), []),
+          loads.load('purchase orders', supplierApi.purchaseOrders(), []),
+          loads.load('products', supplierApi.products(), []),
+          loads.load('feedback', supplierApi.performance(), []),
         ]);
         setRfqs(r);
         setAuctions(a);
@@ -73,6 +78,7 @@ export default function ProcurementPage() {
         setProducts(p);
         setFeedback(f);
       }
+      setProblems(loads.problems());
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load supplier procurement data.');
     } finally {
@@ -108,8 +114,8 @@ export default function ProcurementPage() {
       setError('Enter a unit price for at least one item before submitting a quote.');
       return;
     }
-    const validUntil = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
-    const deliveryDate = rfq.deliveryDeadline || new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10);
+    const validUntil = daysFromNow(14);
+    const deliveryDate = rfq.deliveryDeadline || daysFromNow(21);
     await runAction(() => supplierApi.submitQuote(rfq.id, { items, validUntil, deliveryDate }).then(() => undefined), 'Quotation submitted.');
   }
 
@@ -153,6 +159,7 @@ export default function ProcurementPage() {
       </div>
 
       {error ? <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />}
       {notice ? <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p> : null}
 
       <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">

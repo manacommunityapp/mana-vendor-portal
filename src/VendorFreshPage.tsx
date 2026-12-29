@@ -11,6 +11,8 @@ import type {
 } from '@manacommunityapp/types';
 import { Badge, Button, Card, CardContent, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
+import { countOf, NO_PROBLEMS, trackLoads } from './lib/loadProblems';
 
 const freshApi = createFreshApi(api);
 type Tab = 'overview' | 'onboarding' | 'production' | 'fulfilment' | 'settlements';
@@ -61,6 +63,7 @@ export default function VendorFreshPage({ vendorIdProp }: { vendorIdProp?: numbe
   const [otpMap, setOtpMap] = useState<Record<number, string>>({});
 
   const [loading, setLoading] = useState(true);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -71,11 +74,12 @@ export default function VendorFreshPage({ vendorIdProp }: { vendorIdProp?: numbe
     setLoading(true);
     setError('');
     try {
+      const loads = trackLoads();
       const [mems, delivs, pkl, locs] = await Promise.all([
-        freshApi.getMyMemberships().catch(() => []),
-        freshApi.getMyDeliveries().catch(() => []),
-        freshApi.getPicklists().catch(() => []),
-        freshApi.getLocations().catch(() => []),
+        loads.load('your memberships', freshApi.getMyMemberships(), []),
+        loads.load('deliveries', freshApi.getMyDeliveries(), []),
+        loads.load('picklists', freshApi.getPicklists(), []),
+        loads.load('locations', freshApi.getLocations(), []),
       ]);
       setMemberships(mems);
       setDeliveries(delivs);
@@ -86,16 +90,17 @@ export default function VendorFreshPage({ vendorIdProp }: { vendorIdProp?: numbe
       if (vid > 0) {
         if (!vendorIdInput) setVendorIdInput(String(vid));
         const [caps, docs, procBatches, stls] = await Promise.all([
-          freshApi.getVendorCapabilities(vid).catch(() => []),
-          freshApi.getVendorDocuments(vid).catch(() => []),
-          freshApi.getProcessingBatches(vid).catch(() => []),
-          freshApi.getVendorSettlements(vid).catch(() => []),
+          loads.load('capabilities', freshApi.getVendorCapabilities(vid), []),
+          loads.load('documents', freshApi.getVendorDocuments(vid), []),
+          loads.load('processing batches', freshApi.getProcessingBatches(vid), []),
+          loads.load('settlements', freshApi.getVendorSettlements(vid), []),
         ]);
         setCapabilities(caps);
         setDocuments(docs);
         setBatches(procBatches);
         setSettlements(stls);
       }
+      setProblems(loads.problems());
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load Mana Fresh vendor operations.');
     } finally {
@@ -265,15 +270,16 @@ export default function VendorFreshPage({ vendorIdProp }: { vendorIdProp?: numbe
       </div>
 
       {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void load()} />}
       {notice ? <NotificationBanner variant="success">{notice}</NotificationBanner> : null}
 
       {loading ? <div className="grid min-h-36 place-items-center"><Spinner label="Loading Fresh vendor workspace" /></div> : tab === 'overview' ? (
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Staff Memberships" value={memberships.length} />
-            <StatCard label="Approved Capabilities" value={capabilities.filter((c) => c.status === 'APPROVED').length} />
-            <StatCard label="Active Deliveries" value={deliveries.length} />
-            <StatCard label="Fresh Picklists" value={picklists.length} />
+            <StatCard label="Staff Memberships" value={countOf(problems, memberships.length, 'your memberships')} />
+            <StatCard label="Approved Capabilities" value={countOf(problems, capabilities.filter((c) => c.status === 'APPROVED').length, 'capabilities')} />
+            <StatCard label="Active Deliveries" value={countOf(problems, deliveries.length, 'deliveries')} />
+            <StatCard label="Fresh Picklists" value={countOf(problems, picklists.length, 'picklists')} />
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <Card><CardContent className="space-y-3 p-5">
