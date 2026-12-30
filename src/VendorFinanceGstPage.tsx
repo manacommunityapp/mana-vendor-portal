@@ -1,7 +1,22 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  NotificationBanner,
+  PageHeader,
+  Spinner,
+  StatCard,
+} from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { formatDateTime, formatInr, humanizeEnum, statusBadgeVariant } from './lib/format';
 import { countOf, NO_PROBLEMS, trackLoads } from './lib/loadProblems';
 import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
 
@@ -13,7 +28,7 @@ function textOf(row: PortalRecord, ...keys: string[]): string {
     const v = row[key];
     if (v !== undefined && v !== null && String(v).trim() !== '') return String(v);
   }
-  return '-';
+  return '—';
 }
 
 export default function VendorFinanceGstPage() {
@@ -63,7 +78,9 @@ export default function VendorFinanceGstPage() {
         setGstSummary(summary);
         setInvoices(invoiceRows);
       } else {
-        setGstAccessError(profileRes.reason instanceof Error ? profileRes.reason.message : 'Only a registered vendor can manage GST invoices.');
+        setGstAccessError(
+          profileRes.reason instanceof Error ? profileRes.reason.message : 'Only a registered vendor can manage GST invoices.',
+        );
       }
       setKhataParties(parties);
       setKhataStats(stats);
@@ -76,7 +93,9 @@ export default function VendorFinanceGstPage() {
     }
   }, []);
 
-  useEffect(() => { void loadAll(); }, [loadAll]);
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
 
   async function runAction(msg: string, fn: () => Promise<unknown>) {
     setBusy(true);
@@ -92,25 +111,77 @@ export default function VendorFinanceGstPage() {
     }
   }
 
+  function handleUpdateGst(event: FormEvent) {
+    event.preventDefault();
+    if (!gstin.trim()) return;
+    void runAction('GST profile updated.', () => ext.updateVendorGstProfile({ ...gstProfile, gstin: gstin.trim().toUpperCase() }));
+  }
+
+  function handleCreateInvoice(event: FormEvent) {
+    event.preventDefault();
+    if (!buyerName.trim()) return;
+    void runAction('Tax invoice generated.', async () => {
+      await ext.createVendorGstInvoice({ customerName: buyerName.trim(), totalAmount: Number(invoiceAmt) || 0 });
+      setBuyerName('');
+      setInvoiceAmt('');
+    });
+  }
+
+  function handleAddKhataParty(event: FormEvent) {
+    event.preventDefault();
+    if (!khataParty.trim()) return;
+    void runAction('Khata party added.', async () => {
+      await ext.createVendorKhataParty({ name: khataParty.trim() });
+      setKhataParty('');
+    });
+  }
+
+  const taxableRaw = gstSummary.totalTaxableAmount ?? gstSummary.totalSales;
+  const receivableRaw = khataStats.totalReceivable;
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Vendor GST Billing, Khata Ledger, Bookings & Group-Buy Ops"
-        description="Manage GST profile & tax invoices, B2B/B2C Khata parties, direct service bookings, and collective group-buying deals."
+        description="Manage GSTIN tax invoices, Khata party receivables, customer service bookings, and group-buy payouts."
+        actions={
+          <Button variant="outline" className="min-h-[44px]" disabled={loading || busy} onClick={() => void loadAll()}>
+            Refresh
+          </Button>
+        }
       />
 
-      {notice && <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>{notice.text}</NotificationBanner>}
+      {notice && (
+        <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>
+          {notice.text}
+        </NotificationBanner>
+      )}
 
       <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />
 
-      <div className="grid gap-4 md:grid-cols-4">
-        <StatCard label="GST Invoices" value={gstAccessError ? 'Unavailable' : countOf(problems, invoices.length, 'GST invoices')} helper={`Taxable: INR ${textOf(gstSummary, 'totalTaxableAmount', 'totalSales')}`} />
-        <StatCard label="Khata Parties" value={countOf(problems, khataParties.length, 'khata parties')} helper={`Receivable: INR ${textOf(khataStats, 'totalReceivable')}`} />
-        <StatCard label="Customer Bookings" value={countOf(problems, bookings.length, 'customer bookings')} />
-        <StatCard label="Group-Buy Deals" value={countOf(problems, deals.length, 'group-buy deals')} helper={`Settlements: ${countOf(problems, settlements.length, 'group-buy settlements')}`} />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="GST Invoices"
+          value={<span className="tabular-nums">{gstAccessError ? 'Unavailable' : countOf(problems, invoices.length, 'GST invoices')}</span>}
+          helper={taxableRaw != null ? `Taxable: ${formatInr(Number(taxableRaw))}` : undefined}
+        />
+        <StatCard
+          label="Khata Parties"
+          value={<span className="tabular-nums">{countOf(problems, khataParties.length, 'khata parties')}</span>}
+          helper={receivableRaw != null ? `Receivable: ${formatInr(Number(receivableRaw))}` : undefined}
+        />
+        <StatCard
+          label="Customer Bookings"
+          value={<span className="tabular-nums">{countOf(problems, bookings.length, 'customer bookings')}</span>}
+        />
+        <StatCard
+          label="Group-Buy Deals"
+          value={<span className="tabular-nums">{countOf(problems, deals.length, 'group-buy deals')}</span>}
+          helper={`Settlements: ${countOf(problems, settlements.length, 'group-buy settlements')}`}
+        />
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div role="tablist" aria-label="Finance and GST modules" className="flex flex-wrap gap-2 border-b border-[var(--border)] pb-3">
         {(
           [
             ['gst', 'GST Profile & Invoices'],
@@ -118,103 +189,293 @@ export default function VendorFinanceGstPage() {
             ['bookings', 'Customer Bookings'],
             ['group-buying', 'Group-Buy Deals & Payouts'],
           ] as Array<[VendorExtTab, string]>
-        ).map(([id, label]) => (
-          <Button key={id} variant={tab === id ? 'primary' : 'outline'} size="sm" onClick={() => setTab(id)}>{label}</Button>
-        ))}
+        ).map(([id, label]) => {
+          const active = tab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(id)}
+              className={`vendor-tab-btn px-4 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+                active
+                  ? 'bg-[var(--primary)] text-white shadow-xs'
+                  : 'border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--muted)]'
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
 
-      {loading ? <div className="grid min-h-40 place-items-center"><Spinner label="Loading vendor GST & ledger workflows" /></div> : null}
+      {loading ? (
+        <Card>
+          <CardContent className="grid min-h-40 place-items-center p-6">
+            <Spinner label="Loading vendor GST & ledger workflows" />
+          </CardContent>
+        </Card>
+      ) : null}
 
       {!loading && tab === 'gst' && (
         <div className="space-y-4">
           {gstAccessError ? (
-            <NotificationBanner variant="info">GST billing requires a registered vendor account in this community ({gstAccessError}).</NotificationBanner>
+            <NotificationBanner variant="info">
+              GST billing requires a registered vendor account in this community ({gstAccessError}).
+            </NotificationBanner>
           ) : null}
-          <Card>
-            <CardHeader><CardTitle>GSTIN & Invoice Issuance</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex flex-wrap gap-2">
-                <Input placeholder="GSTIN" value={gstin} onChange={(e) => setGstin(e.target.value)} className="max-w-xs" />
-                <Button variant="outline" disabled={busy || !gstin.trim()} onClick={() => void runAction('GST profile updated.', () => ext.updateVendorGstProfile({ ...gstProfile, gstin: gstin.trim() }))}>Update GST Profile</Button>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Input placeholder="Customer / Community name" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} className="max-w-xs" />
-                <Input type="number" placeholder="Invoice total INR" value={invoiceAmt} onChange={(e) => setInvoiceAmt(e.target.value)} className="max-w-xs" />
-                <Button disabled={busy || !buyerName.trim()} onClick={() => void runAction('Tax invoice generated.', async () => {
-                  await ext.createVendorGstInvoice({ customerName: buyerName.trim(), totalAmount: Number(invoiceAmt) || 0 });
-                  setBuyerName(''); setInvoiceAmt('');
-                })}>Create Tax Invoice</Button>
-              </div>
-            </CardContent>
-          </Card>
-          <div className="grid gap-3 md:grid-cols-2">
-            {invoices.map((inv, idx) => (
-              <Card key={String(inv.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
-                <div><p className="font-semibold">{textOf(inv, 'invoiceNumber', 'customerName')}</p><p className="text-xs text-slate-500">INR {textOf(inv, 'totalAmount', 'amount')} · {textOf(inv, 'status')}</p></div>
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Invoice marked settled.', () => ext.markVendorGstInvoicePaid(String(inv.id ?? idx)))}>Mark Paid</Button>
-              </CardContent></Card>
-            ))}
+          <div className="grid gap-6 lg:grid-cols-3">
+            <div className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">GST Profile</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <form className="space-y-4" onSubmit={handleUpdateGst}>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="gstin-input">GSTIN (15-character)</Label>
+                      <Input
+                        id="gstin-input"
+                        className="min-h-[44px] font-mono uppercase"
+                        placeholder="29AABCS1429B1Z5"
+                        value={gstin}
+                        onChange={(e) => setGstin(e.target.value)}
+                      />
+                    </div>
+                    <Button type="submit" variant="outline" className="min-h-[44px] w-full" disabled={busy || !gstin.trim()}>
+                      Update GSTIN
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Create Tax Invoice</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <form className="space-y-4" onSubmit={handleCreateInvoice}>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="inv-party">Customer / Community *</Label>
+                      <Input
+                        id="inv-party"
+                        className="min-h-[44px]"
+                        placeholder="Customer or society name"
+                        required
+                        value={buyerName}
+                        onChange={(e) => setBuyerName(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="inv-total">Invoice total (₹ INR) *</Label>
+                      <Input
+                        id="inv-total"
+                        className="min-h-[44px] font-mono tabular-nums"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="0.00"
+                        required
+                        value={invoiceAmt}
+                        onChange={(e) => setInvoiceAmt(e.target.value)}
+                      />
+                    </div>
+                    <Button type="submit" className="min-h-[44px] w-full" loading={busy} disabled={!buyerName.trim()}>
+                      Issue tax invoice
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle className="text-lg">Tax Invoices ({invoices.length})</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {invoices.length === 0 ? (
+                  <EmptyState title="No GST invoices yet" description="Issued tax invoices for community buyers appear here." />
+                ) : (
+                  <div className="divide-y divide-[var(--border)]">
+                    {invoices.map((inv, idx) => {
+                      const status = textOf(inv, 'status');
+                      const amt = inv.totalAmount ?? inv.amount;
+                      return (
+                        <div key={String(inv.id ?? idx)} className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-sm">
+                          <div className="space-y-0.5">
+                            <p className="font-mono font-semibold text-[var(--foreground)]">{textOf(inv, 'invoiceNumber', 'customerName')}</p>
+                            <p className="text-xs text-[var(--muted-foreground)]">
+                              {inv.customerName ? `${String(inv.customerName)} · ` : ''}
+                              <span className="font-mono tabular-nums">{amt != null ? formatInr(Number(amt)) : '—'}</span>
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Badge variant={statusBadgeVariant(status)}>{humanizeEnum(status)}</Badge>
+                            {status.toUpperCase() !== 'PAID' ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="min-h-[44px]"
+                                disabled={busy}
+                                onClick={() =>
+                                  void runAction('Invoice marked settled.', () => ext.markVendorGstInvoicePaid(String(inv.id ?? idx)))
+                                }
+                              >
+                                Mark Paid
+                              </Button>
+                            ) : null}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </div>
         </div>
       )}
 
       {!loading && tab === 'khata' && (
-        <div className="space-y-4">
+        <div className="grid gap-6 lg:grid-cols-3">
           <Card>
-            <CardHeader><CardTitle>Add Khata Customer / Distributor</CardTitle></CardHeader>
-            <CardContent className="flex flex-wrap gap-3">
-              <Input placeholder="Party name" value={khataParty} onChange={(e) => setKhataParty(e.target.value)} className="max-w-xs" />
-              <Button disabled={busy || !khataParty.trim()} onClick={() => void runAction('Khata party added.', async () => {
-                await ext.createVendorKhataParty({ name: khataParty.trim() });
-                setKhataParty('');
-              })}>Add Party</Button>
+            <CardHeader>
+              <CardTitle className="text-lg">Add Khata Party</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form className="space-y-4" onSubmit={handleAddKhataParty}>
+                <div className="space-y-1.5">
+                  <Label htmlFor="khata-party">Customer / Distributor name *</Label>
+                  <Input
+                    id="khata-party"
+                    className="min-h-[44px]"
+                    placeholder="Party name"
+                    required
+                    value={khataParty}
+                    onChange={(e) => setKhataParty(e.target.value)}
+                  />
+                </div>
+                <Button type="submit" className="min-h-[44px] w-full" loading={busy} disabled={!khataParty.trim()}>
+                  Add Party
+                </Button>
+              </form>
             </CardContent>
           </Card>
-          <div className="grid gap-3 md:grid-cols-2">
-            {khataParties.map((kp, idx) => (
-              <Card key={String(kp.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
-                <span>{textOf(kp, 'name', 'partyName')}</span>
-                <Badge>INR {textOf(kp, 'balance')}</Badge>
-              </CardContent></Card>
-            ))}
-          </div>
+
+          <Card className="lg:col-span-2">
+            <CardHeader className="flex-row items-center justify-between">
+              <CardTitle className="text-lg">Vendor Khata Ledger</CardTitle>
+              {receivableRaw != null ? (
+                <span className="font-mono text-sm font-bold text-amber-700 tabular-nums">
+                  Receivable: {formatInr(Number(receivableRaw))}
+                </span>
+              ) : null}
+            </CardHeader>
+            <CardContent>
+              {khataParties.length === 0 ? (
+                <EmptyState title="No Khata parties" description="B2B and resident ledger parties appear here." />
+              ) : (
+                <div className="divide-y divide-[var(--border)]">
+                  {khataParties.map((kp, idx) => (
+                    <div key={String(kp.id ?? idx)} className="flex items-center justify-between gap-3 py-3 text-sm">
+                      <span className="font-semibold text-[var(--foreground)]">{textOf(kp, 'name', 'partyName')}</span>
+                      <Badge variant="warning" className="font-mono tabular-nums">
+                        {kp.balance != null ? formatInr(Number(kp.balance)) : '—'}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
       )}
 
       {!loading && tab === 'bookings' && (
-        <div className="grid gap-3 md:grid-cols-2">
-          {problems.failed.has('customer bookings') ? null : bookings.length === 0 ? <EmptyState title="No bookings yet" description="Scheduled service and product appointments appear here." /> : bookings.map((b, idx) => (
-            <Card key={String(b.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
-              <div><p className="font-semibold">{textOf(b, 'serviceName', 'customerName')}</p><p className="text-xs text-slate-500">{textOf(b, 'scheduledAt', 'status')}</p></div>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Booking confirmed.', () => ext.updateVendorBookingStatus(String(b.id ?? idx), { status: 'CONFIRMED' }))}>Confirm</Button>
-            </CardContent></Card>
-          ))}
+        <div className="grid gap-4 md:grid-cols-2">
+          {problems.failed.has('customer bookings') ? null : bookings.length === 0 ? (
+            <div className="md:col-span-2">
+              <EmptyState title="No bookings yet" description="Scheduled service and product appointments appear here." />
+            </div>
+          ) : (
+            bookings.map((b, idx) => {
+              const status = textOf(b, 'status');
+              return (
+                <Card key={String(b.id ?? idx)}>
+                  <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5 text-sm">
+                    <div className="space-y-1">
+                      <p className="font-semibold text-[var(--foreground)]">{textOf(b, 'serviceName', 'customerName')}</p>
+                      <p className="text-xs text-[var(--muted-foreground)] tabular-nums">
+                        {b.scheduledAt ? formatDateTime(String(b.scheduledAt)) : textOf(b, 'status')}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={statusBadgeVariant(status)}>{humanizeEnum(status)}</Badge>
+                      {status.toUpperCase() !== 'CONFIRMED' ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="min-h-[44px]"
+                          disabled={busy}
+                          onClick={() =>
+                            void runAction('Booking confirmed.', () => ext.updateVendorBookingStatus(String(b.id ?? idx), { status: 'CONFIRMED' }))
+                          }
+                        >
+                          Confirm
+                        </Button>
+                      ) : null}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })
+          )}
         </div>
       )}
 
       {!loading && tab === 'group-buying' && (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-6 md:grid-cols-2">
           <Card>
-            <CardHeader><CardTitle>Active Group-Buy Deals</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
-              {deals.length === 0 ? <EmptyState title="No group-buy deals" description="Bulk discounted offers appear here." /> : deals.map((d, idx) => (
-                <div key={String(d.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                  <span>{textOf(d, 'title', 'productName')}</span>
-                  <Badge>INR {textOf(d, 'dealPrice')}</Badge>
-                </div>
-              ))}
+            <CardHeader>
+              <CardTitle className="text-lg">Active Group-Buy Deals</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {deals.length === 0 ? (
+                <EmptyState title="No group-buy deals" description="Bulk discounted offers appear here." />
+              ) : (
+                deals.map((d, idx) => (
+                  <div key={String(d.id ?? idx)} className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3.5 text-sm">
+                    <span className="font-medium text-[var(--foreground)]">{textOf(d, 'title', 'productName')}</span>
+                    <Badge variant="primary" className="font-mono tabular-nums">
+                      {d.dealPrice != null ? formatInr(Number(d.dealPrice)) : '—'}
+                    </Badge>
+                  </div>
+                ))
+              )}
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Group-Buy Settlements</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
-              {settlements.length === 0 ? <EmptyState title="No settlements yet" description="Completed group-buying disbursements appear here." /> : settlements.map((s, idx) => (
-                <div key={String(s.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                  <span>Batch #{textOf(s, 'id', 'dealId')}</span>
-                  <Badge variant="success">INR {textOf(s, 'amount', 'netAmount')}</Badge>
-                </div>
-              ))}
+            <CardHeader>
+              <CardTitle className="text-lg">Group-Buy Settlements</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {settlements.length === 0 ? (
+                <EmptyState title="No settlements yet" description="Completed group-buying disbursements appear here." />
+              ) : (
+                settlements.map((s, idx) => {
+                  const amt = s.amount ?? s.netAmount;
+                  return (
+                    <div key={String(s.id ?? idx)} className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3.5 text-sm">
+                      <span className="font-mono font-medium">Batch #{textOf(s, 'id', 'dealId')}</span>
+                      <Badge variant="success" className="font-mono tabular-nums">
+                        {amt != null ? formatInr(Number(amt)) : '—'}
+                      </Badge>
+                    </div>
+                  );
+                })
+              )}
             </CardContent>
           </Card>
         </div>

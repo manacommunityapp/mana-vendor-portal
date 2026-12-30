@@ -8,6 +8,7 @@ import {
   CardTitle,
   EmptyState,
   Input,
+  Label,
   NotificationBanner,
   PageHeader,
   Select,
@@ -16,6 +17,7 @@ import {
 } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import { localDate } from './lib/dates';
+import { humanizeEnum, statusBadgeVariant } from './lib/format';
 
 export type FulfillmentOpsTab = 'pickup-scanner' | 'bulk-orders' | 'commission-rules' | 'capacity';
 
@@ -65,17 +67,14 @@ export default function VendorFulfillmentOpsPage({
   const [rules, setRules] = useState<AnyRec[]>([]);
   const [capacities, setCapacities] = useState<AnyRec[]>([]);
 
-  // Pickup verification form
   const [orderNumber, setOrderNumber] = useState('');
   const [qrToken, setQrToken] = useState('');
   const [collectorPin, setCollectorPin] = useState('');
 
-  // Commission rule form
   const [ruleName, setRuleName] = useState('');
   const [ruleCategory, setRuleCategory] = useState('GROCERY');
   const [feePercent, setFeePercent] = useState('5');
 
-  // Capacity form
   const [productId, setProductId] = useState('');
   const [productionDate, setProductionDate] = useState(() => localDate());
   const [maxCapacity, setMaxCapacity] = useState('50');
@@ -171,7 +170,12 @@ export default function VendorFulfillmentOpsPage({
     <div className="space-y-6">
       <PageHeader
         title="Pickup Verification, Bulk Orders, Commissions & Capacity"
-        description="Verify group-buy pickup passes, manage B2B bulk orders, configure marketplace commission rules, and set daily production capacity."
+        description="Verify buyer pickups, dispatch wholesale bulk orders, configure commission rules, and set production capacity."
+        actions={
+          <Button variant="outline" className="min-h-[44px]" disabled={loading || busy} onClick={() => void loadAll()}>
+            Refresh
+          </Button>
+        }
       />
 
       {notice && (
@@ -181,55 +185,114 @@ export default function VendorFulfillmentOpsPage({
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Group-Buy Orders" value={groupOrders.length} />
-        <StatCard label="Bulk Orders" value={bulkOrders.length} />
-        <StatCard label="Commission Rules" value={rules.length} />
-        <StatCard label="Capacity Records" value={capacities.length} />
+        <StatCard label="Group-Buy Pickups" value={<span className="tabular-nums">{groupOrders.length}</span>} />
+        <StatCard label="Bulk Orders" value={<span className="tabular-nums">{bulkOrders.length}</span>} />
+        <StatCard label="Commission Rules" value={<span className="tabular-nums">{rules.length}</span>} />
+        <StatCard label="Capacity Records" value={<span className="tabular-nums">{capacities.length}</span>} />
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {TABS.map(([id, label]) => (
-          <Button key={id} variant={tab === id ? 'primary' : 'outline'} size="sm" onClick={() => setTab(id)}>
-            {label}
-          </Button>
-        ))}
+      <div role="tablist" aria-label="Fulfillment sections" className="flex flex-wrap gap-2 border-b border-[var(--border)] pb-3">
+        {TABS.map(([id, label]) => {
+          const active = tab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(id)}
+              className={`vendor-tab-btn px-4 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+                active
+                  ? 'bg-[var(--primary)] text-white shadow-xs'
+                  : 'border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--muted)]'
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
 
       {loading ? (
-        <div className="grid min-h-40 place-items-center"><Spinner label="Loading fulfillment tools" /></div>
+        <Card>
+          <CardContent className="grid min-h-40 place-items-center p-6">
+            <Spinner label="Loading fulfillment tools" />
+          </CardContent>
+        </Card>
       ) : null}
 
       {!loading && tab === 'pickup-scanner' && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-3">
           <Card>
-            <CardHeader><CardTitle>Verify Pickup Pass / Handover</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="text-lg">Verify Pickup</CardTitle>
+            </CardHeader>
             <CardContent>
-              <form onSubmit={verifyPickup} className="space-y-3">
-                <Input placeholder="Order Number (e.g. GB-2026-001)" value={orderNumber} onChange={(e) => setOrderNumber(e.target.value)} />
-                <Input placeholder="QR Token (paste from scanner)" value={qrToken} onChange={(e) => setQrToken(e.target.value)} />
-                <div className="flex gap-2">
-                  <Input placeholder="Collector PIN (optional)" value={collectorPin} onChange={(e) => setCollectorPin(e.target.value)} />
-                  <Button type="submit" disabled={busy || (!orderNumber.trim() && !qrToken.trim())}>Verify</Button>
+              <form onSubmit={verifyPickup} className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pv-order">Order number</Label>
+                  <Input
+                    id="pv-order"
+                    className="min-h-[44px] font-mono"
+                    placeholder="e.g. GB-2026-001"
+                    value={orderNumber}
+                    onChange={(e) => setOrderNumber(e.target.value)}
+                  />
                 </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pv-qr">QR token</Label>
+                  <Input
+                    id="pv-qr"
+                    className="min-h-[44px] font-mono"
+                    placeholder="Scan or paste QR token"
+                    value={qrToken}
+                    onChange={(e) => setQrToken(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pv-pin">Collector PIN (optional)</Label>
+                  <Input
+                    id="pv-pin"
+                    className="min-h-[44px] font-mono"
+                    placeholder="4-digit PIN"
+                    value={collectorPin}
+                    onChange={(e) => setCollectorPin(e.target.value)}
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  className="min-h-[44px] w-full"
+                  loading={busy}
+                  disabled={!orderNumber.trim() && !qrToken.trim()}
+                >
+                  Verify pickup
+                </Button>
               </form>
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader><CardTitle>Group-Buy Orders ({groupOrders.length})</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle className="text-lg">Group-Buy Orders ({groupOrders.length})</CardTitle>
+            </CardHeader>
+            <CardContent>
               {groupOrders.length === 0 ? (
                 <EmptyState title="No group-buy orders yet" description="Orders queued for pickup verification appear here." />
               ) : (
-                groupOrders.slice(0, 20).map((ord, idx) => (
-                  <div key={String(ord.orderNumber ?? ord.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                    <div>
-                      <p className="font-semibold">{textOf(ord, 'orderNumber', 'id')}</p>
-                      <p className="text-xs text-slate-500">{textOf(ord, 'dealTitle', 'buyerName')}</p>
-                    </div>
-                    <Badge>{textOf(ord, 'fulfillmentStatus', 'status')}</Badge>
-                  </div>
-                ))
+                <div className="divide-y divide-[var(--border)]">
+                  {groupOrders.slice(0, 20).map((ord, idx) => {
+                    const status = textOf(ord, 'fulfillmentStatus', 'status');
+                    return (
+                      <div key={String(ord.orderNumber ?? ord.id ?? idx)} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                        <div>
+                          <p className="font-mono font-semibold text-[var(--foreground)]">{textOf(ord, 'orderNumber', 'id')}</p>
+                          <p className="text-xs text-[var(--muted-foreground)]">{textOf(ord, 'dealTitle', 'buyerName')}</p>
+                        </div>
+                        <Badge variant={statusBadgeVariant(status)}>{humanizeEnum(status)}</Badge>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </CardContent>
           </Card>
@@ -237,113 +300,238 @@ export default function VendorFulfillmentOpsPage({
       )}
 
       {!loading && tab === 'bulk-orders' && (
-        <Card>
-          <CardHeader><CardTitle>Bulk Orders ({bulkOrders.length})</CardTitle></CardHeader>
-          <CardContent className="space-y-2">
-            {bulkOrders.length === 0 ? (
-              <EmptyState title="No bulk orders found" description="Wholesale and event bulk orders appear here." />
-            ) : (
-              bulkOrders.map((bo, idx) => {
-                const code = textOf(bo, 'orderCode', 'code');
-                return (
-                  <div key={code === '—' ? idx : code} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
-                    <div>
-                      <p className="font-semibold">{code} · {textOf(bo, 'title', 'customerName', 'category')}</p>
-                      <p className="text-xs text-slate-500">Qty: {textOf(bo, 'quantity', 'totalQuantity')} · Status: {textOf(bo, 'status')}</p>
+        <div className="space-y-4">
+          {bulkOrders.length === 0 ? (
+            <EmptyState title="No bulk orders found" description="Wholesale and event bulk orders appear here." />
+          ) : (
+            bulkOrders.map((bo, idx) => {
+              const code = textOf(bo, 'orderCode', 'code');
+              const status = textOf(bo, 'status');
+              return (
+                <Card key={code === '—' ? idx : code}>
+                  <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-sm font-semibold text-[var(--foreground)]">{code}</span>
+                        <Badge variant={statusBadgeVariant(status)}>{humanizeEnum(status)}</Badge>
+                      </div>
+                      <p className="font-semibold text-[var(--foreground)]">{textOf(bo, 'title', 'customerName', 'category')}</p>
+                      <p className="text-xs text-[var(--muted-foreground)] tabular-nums">
+                        Category: {textOf(bo, 'category')} · Qty: {textOf(bo, 'quantity', 'totalQuantity')}
+                      </p>
                     </div>
                     {canManageOrders && code !== '—' ? (
-                      <div className="flex gap-2">
-                        <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Bulk order confirmed.', () => api.patch(`/v1/commerce/bulk-orders/admin/${encodeURIComponent(code)}/status`, { status: 'CONFIRMED' }))}>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          className="min-h-[44px]"
+                          disabled={busy}
+                          onClick={() =>
+                            void runAction('Bulk order confirmed.', () =>
+                              api.patch(`/v1/commerce/bulk-orders/admin/${encodeURIComponent(code)}/status`, { status: 'CONFIRMED' }),
+                            )
+                          }
+                        >
                           Confirm
                         </Button>
-                        <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Bulk order dispatched.', () => api.patch(`/v1/commerce/bulk-orders/admin/${encodeURIComponent(code)}/status`, { status: 'DISPATCHED' }))}>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="min-h-[44px]"
+                          disabled={busy}
+                          onClick={() =>
+                            void runAction('Bulk order dispatched.', () =>
+                              api.patch(`/v1/commerce/bulk-orders/admin/${encodeURIComponent(code)}/status`, { status: 'DISPATCHED' }),
+                            )
+                          }
+                        >
                           Dispatch
                         </Button>
                       </div>
-                    ) : (
-                      <Badge>{textOf(bo, 'status')}</Badge>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </CardContent>
-        </Card>
+                    ) : null}
+                  </CardContent>
+                </Card>
+              );
+            })
+          )}
+        </div>
       )}
 
       {!loading && tab === 'commission-rules' && (
-        <Card>
-          <CardHeader><CardTitle>Commission Rules ({rules.length})</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
-            {!canManageOrders ? (
-              <EmptyState title="Permission required" description="Manage Commerce Orders permission is required to view or edit commission rules." />
-            ) : (
-              <>
-                <form onSubmit={createRule} className="grid gap-2 sm:grid-cols-4">
-                  <Input placeholder="Rule name" value={ruleName} onChange={(e) => setRuleName(e.target.value)} required />
-                  <Select value={ruleCategory} onChange={(e) => setRuleCategory(e.target.value)}>
-                    <option value="GROCERY">Grocery</option>
-                    <option value="FRESH">Fresh</option>
-                    <option value="SERVICES">Services</option>
-                    <option value="MARKETPLACE">Marketplace</option>
-                  </Select>
-                  <Input type="number" step="0.1" min="0" max="100" placeholder="Fee %" value={feePercent} onChange={(e) => setFeePercent(e.target.value)} required />
-                  <Button type="submit" disabled={busy}>Add Rule</Button>
+        !canManageOrders ? (
+          <EmptyState
+            title="Permission required"
+            description="Manage Commerce Orders permission is required to view or edit commission rules."
+          />
+        ) : (
+          <div className="grid gap-6 lg:grid-cols-3">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Add Commission Rule</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={createRule} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="cr-name">Rule name *</Label>
+                    <Input
+                      id="cr-name"
+                      className="min-h-[44px]"
+                      placeholder="Wholesale Millet Tier"
+                      value={ruleName}
+                      onChange={(e) => setRuleName(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="cr-cat">Category</Label>
+                    <Select id="cr-cat" className="min-h-[44px]" value={ruleCategory} onChange={(e) => setRuleCategory(e.target.value)}>
+                      <option value="GROCERY">Grocery</option>
+                      <option value="FRESH">Fresh</option>
+                      <option value="SERVICES">Services</option>
+                      <option value="MARKETPLACE">Marketplace</option>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="cr-pct">Fee percent (%) *</Label>
+                    <Input
+                      id="cr-pct"
+                      className="min-h-[44px] font-mono tabular-nums"
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="100"
+                      value={feePercent}
+                      onChange={(e) => setFeePercent(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <Button type="submit" className="min-h-[44px] w-full" loading={busy}>
+                    Save rule
+                  </Button>
                 </form>
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle className="text-lg">Configured Rules ({rules.length})</CardTitle>
+              </CardHeader>
+              <CardContent>
                 {rules.length === 0 ? (
-                  <EmptyState title="No commission rules configured" description="Create category or channel fee rules above." />
+                  <EmptyState title="No commission rules configured" description="Create category or channel fee rules on the left." />
                 ) : (
-                  rules.map((r, idx) => (
-                    <div key={String(r.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                      <div>
-                        <p className="font-semibold">{textOf(r, 'ruleName')}</p>
-                        <p className="text-xs text-slate-500">{textOf(r, 'category')} · Fee: {textOf(r, 'feePercent')}%</p>
+                  <div className="space-y-3">
+                    {rules.map((r, idx) => (
+                      <div key={String(r.id ?? idx)} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-4 text-sm">
+                        <div>
+                          <p className="font-semibold text-[var(--foreground)]">{textOf(r, 'ruleName')}</p>
+                          <p className="text-xs text-[var(--muted-foreground)] tabular-nums">
+                            {humanizeEnum(textOf(r, 'category'))} · Fee: {textOf(r, 'feePercent')}%
+                          </p>
+                        </div>
+                        {r.id ? (
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            className="min-h-[44px]"
+                            disabled={busy}
+                            onClick={() => void runAction('Commission rule deleted.', () => api.delete(`/v1/commerce/commission-rules/${String(r.id)}`))}
+                          >
+                            Delete
+                          </Button>
+                        ) : null}
                       </div>
-                      {r.id ? (
-                        <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Commission rule deleted.', () => api.delete(`/v1/commerce/commission-rules/${String(r.id)}`))}>
-                          Delete
-                        </Button>
-                      ) : null}
-                    </div>
-                  ))
+                    ))}
+                  </div>
                 )}
-              </>
-            )}
-          </CardContent>
-        </Card>
+              </CardContent>
+            </Card>
+          </div>
+        )
       )}
 
       {!loading && tab === 'capacity' && (
-        <Card>
-          <CardHeader><CardTitle>Daily Production Capacity ({capacities.length})</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
-            {vendorId ? (
-              <form onSubmit={saveCapacity} className="grid gap-2 sm:grid-cols-4">
-                <Input placeholder="Product ID" value={productId} onChange={(e) => setProductId(e.target.value)} required />
-                <Input type="date" value={productionDate} onChange={(e) => setProductionDate(e.target.value)} required />
-                <Input type="number" min="0" placeholder="Max capacity" value={maxCapacity} onChange={(e) => setMaxCapacity(e.target.value)} required />
-                <Button type="submit" disabled={busy}>Save Capacity</Button>
-              </form>
-            ) : (
-              <p className="text-sm text-slate-500">Vendor context is required to set daily production capacity.</p>
-            )}
-            {capacities.length === 0 ? (
-              <EmptyState title="No capacity limits set" description="Daily kitchen and batch production caps appear here." />
-            ) : (
-              capacities.map((c, idx) => (
-                <div key={String(c.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                  <div>
-                    <p className="font-semibold">{textOf(c, 'productName', 'productId')}</p>
-                    <p className="text-xs text-slate-500">{textOf(c, 'productionDate')} · Reserved: {textOf(c, 'reservedQuantity')} / {textOf(c, 'maxCapacity')}</p>
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Set Daily Capacity</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {vendorId ? (
+                <form onSubmit={saveCapacity} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="cap-prod">Product ID *</Label>
+                    <Input
+                      id="cap-prod"
+                      className="min-h-[44px] font-mono"
+                      placeholder="PROD-GHEE-500"
+                      value={productId}
+                      onChange={(e) => setProductId(e.target.value)}
+                      required
+                    />
                   </div>
-                  <Badge variant={c.isSoldOut ? 'default' : 'success'}>
-                    {c.isSoldOut ? 'Sold out' : `Avail ${textOf(c, 'availableQuantity')}`}
-                  </Badge>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="cap-date">Date *</Label>
+                    <Input
+                      id="cap-date"
+                      className="min-h-[44px]"
+                      type="date"
+                      value={productionDate}
+                      onChange={(e) => setProductionDate(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="cap-max">Max capacity *</Label>
+                    <Input
+                      id="cap-max"
+                      className="min-h-[44px] font-mono tabular-nums"
+                      type="number"
+                      min="0"
+                      value={maxCapacity}
+                      onChange={(e) => setMaxCapacity(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <Button type="submit" className="min-h-[44px] w-full" loading={busy}>
+                    Save capacity
+                  </Button>
+                </form>
+              ) : (
+                <NotificationBanner variant="info">
+                  Vendor context is required to set daily production capacity.
+                </NotificationBanner>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle className="text-lg">Capacity Schedule ({capacities.length})</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {capacities.length === 0 ? (
+                <EmptyState title="No capacity limits set" description="Daily kitchen and batch production caps appear here." />
+              ) : (
+                <div className="space-y-3">
+                  {capacities.map((c, idx) => (
+                    <div key={String(c.id ?? idx)} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-4 text-sm">
+                      <div>
+                        <p className="font-semibold text-[var(--foreground)]">{textOf(c, 'productName', 'productId')}</p>
+                        <p className="font-mono text-xs text-[var(--muted-foreground)] tabular-nums">
+                          {textOf(c, 'productionDate')} · Reserved: {textOf(c, 'reservedQuantity')} / Max: {textOf(c, 'maxCapacity')}
+                        </p>
+                      </div>
+                      <Badge variant={c.isSoldOut ? 'danger' : 'success'}>
+                        {c.isSoldOut ? 'Sold out' : `Available (${textOf(c, 'availableQuantity')})`}
+                      </Badge>
+                    </div>
+                  ))}
                 </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       )}
     </div>
   );

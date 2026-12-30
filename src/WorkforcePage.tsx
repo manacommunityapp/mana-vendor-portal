@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createWorkforceApi } from '@manacommunityapp/api-sdk';
-import { WorkforceSummaryView } from '@manacommunityapp/ui-kit';
+import { Button, WorkforceSummaryView } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 
 const wf = createWorkforceApi(api);
@@ -10,16 +10,22 @@ export default function WorkforcePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const loadWorkforce = useCallback(() => {
+    setLoading(true);
+    setError('');
     wf.getOrgSnapshot()
       .then(setState)
       .catch((cause) => setError(cause instanceof Error ? cause.message : 'Could not load vendor workforce.'))
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    loadWorkforce();
+  }, [loadWorkforce]);
+
   return (
     <WorkforceSummaryView
-      title="Vendor Workforce & Staff"
+      title="Workforce & Staff"
       description="Manage store staff, delivery executives, and operational assignments."
       organizationName={state?.org?.organizationName}
       totalEmployees={state?.dashboard?.totalEmployees}
@@ -30,6 +36,11 @@ export default function WorkforcePage() {
       assignments={state?.assignments ?? []}
       loading={loading}
       error={error}
+      actions={
+        <Button variant="outline" className="min-h-[44px]" disabled={loading} onClick={loadWorkforce}>
+          Refresh
+        </Button>
+      }
     />
   );
 }

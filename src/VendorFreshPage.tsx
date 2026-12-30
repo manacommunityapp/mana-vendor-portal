@@ -9,8 +9,25 @@ import type {
   FreshVendorDocument,
   FreshVendorStaffMembership,
 } from '@manacommunityapp/types';
-import { Badge, Button, Card, CardContent, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Input,
+  Label,
+  NotificationBanner,
+  PageHeader,
+  Select,
+  Spinner,
+  StatCard,
+  Textarea,
+} from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { formatInr, humanizeEnum, statusBadgeVariant } from './lib/format';
 import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
 import { countOf, NO_PROBLEMS, trackLoads } from './lib/loadProblems';
 
@@ -49,7 +66,9 @@ export default function VendorFreshPage({ vendorIdProp }: { vendorIdProp?: numbe
   const [bankHolder, setBankHolder] = useState('');
   const [bankName, setBankName] = useState('');
 
-  const [csvText, setCsvText] = useState('name,category,freshCategory,sku,packSize,unitPrice,costPrice\nFresh Tomato,Fresh Produce,VEGETABLES,FRSH-TOM-1KG,1 kg,45,35');
+  const [csvText, setCsvText] = useState(
+    'name,category,freshCategory,sku,packSize,unitPrice,costPrice\nFresh Tomato,Fresh Produce,VEGETABLES,FRSH-TOM-1KG,1 kg,45,35',
+  );
   const [waCaption, setWaCaption] = useState('');
   const [simProductId, setSimProductId] = useState('');
   const [simCost, setSimCost] = useState('');
@@ -108,12 +127,16 @@ export default function VendorFreshPage({ vendorIdProp }: { vendorIdProp?: numbe
     }
   }, [vendorIdInput, vendorIdProp]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   async function applyCapability(e: FormEvent) {
     e.preventDefault();
     if (!resolvedVendorId) return;
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true);
+    setError('');
+    setNotice('');
     try {
       await freshApi.applyVendorCapability({
         vendorId: resolvedVendorId,
@@ -123,27 +146,37 @@ export default function VendorFreshPage({ vendorIdProp }: { vendorIdProp?: numbe
       });
       setNotice('Capability application submitted for platform review.');
       await load();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Capability request failed.'); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Capability request failed.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function uploadDocument(e: FormEvent) {
     e.preventDefault();
     if (!resolvedVendorId || !docUrl.trim()) return;
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true);
+    setError('');
+    setNotice('');
     try {
       await freshApi.uploadVendorDocument({ vendorId: resolvedVendorId, documentType: docType, fileUrl: docUrl.trim() });
       setDocUrl('');
       setNotice('Compliance document uploaded.');
       await load();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Document upload failed.'); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Document upload failed.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function saveBank(e: FormEvent) {
     e.preventDefault();
     if (!resolvedVendorId) return;
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true);
+    setError('');
+    setNotice('');
     try {
       await freshApi.saveVendorBankDetails({
         vendorId: resolvedVendorId,
@@ -153,46 +186,65 @@ export default function VendorFreshPage({ vendorIdProp }: { vendorIdProp?: numbe
         bankName,
       });
       setNotice('Fresh payout bank details saved.');
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Bank details save failed.'); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Bank details save failed.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function importCsv() {
     if (!resolvedVendorId || !csvText.trim()) return;
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true);
+    setError('');
+    setNotice('');
     try {
       const imported = await freshApi.importCatalogCsv(resolvedVendorId, csvText);
       setNotice(`Imported ${imported.length} Fresh SKUs from CSV.`);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'CSV import failed.'); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'CSV import failed.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function importWhatsApp() {
     if (!resolvedVendorId || !waCaption.trim()) return;
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true);
+    setError('');
+    setNotice('');
     try {
       const created = await freshApi.ingestWhatsAppListing({ vendorId: resolvedVendorId, caption: waCaption });
       setWaCaption('');
       setNotice(`Created ${created.length} Fresh listings from WhatsApp caption.`);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'WhatsApp listing parse failed.'); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'WhatsApp listing parse failed.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function simulatePrice(e: FormEvent) {
     e.preventDefault();
     if (!simProductId || !simCost) return;
-    setBusy(true); setError('');
+    setBusy(true);
+    setError('');
     try {
       setSimResult(await freshApi.simulatePricing({ vendorProductId: Number(simProductId), vendorCostPrice: Number(simCost) }));
       setNotice('Pricing simulated and queued for approval.');
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Pricing simulation failed.'); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Pricing simulation failed.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function createBatch(e: FormEvent) {
     e.preventDefault();
     if (!resolvedVendorId) return;
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true);
+    setError('');
+    setNotice('');
     try {
       await freshApi.createProcessingBatch({
         vendorId: resolvedVendorId,
@@ -201,36 +253,51 @@ export default function VendorFreshPage({ vendorIdProp }: { vendorIdProp?: numbe
       });
       setNotice('Production batch created.');
       await load();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Batch creation failed.'); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Batch creation failed.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function releaseBatch(batchId: number, decision: 'APPROVED' | 'QUARANTINED') {
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true);
+    setError('');
+    setNotice('');
     try {
       await freshApi.releaseProcessingBatch(batchId, { releaseDecision: decision, temperatureVerifiedCelsius: 4 });
       setNotice(`Batch #${batchId} marked ${decision}.`);
       await load();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Batch release failed.'); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Batch release failed.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function verifyHandover(groupId: number) {
     const otp = otpMap[groupId] ?? '';
     if (!otp.trim()) return;
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true);
+    setError('');
+    setNotice('');
     try {
       await freshApi.verifyDeliveryHandover(groupId, otp.trim());
       setNotice(`Fulfilment group #${groupId} handed over.`);
       await load();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Handover verification failed.'); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Handover verification failed.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function saveWarehouseStock(e: FormEvent) {
     e.preventDefault();
     if (!stockSku.trim() || !stockLocId) return;
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true);
+    setError('');
+    setNotice('');
     try {
       await freshApi.upsertWarehouseStock({
         skuId: stockSku.trim(),
@@ -238,211 +305,491 @@ export default function VendorFreshPage({ vendorIdProp }: { vendorIdProp?: numbe
         availableQty: Number(stockQty) || 0,
       });
       setNotice(`Warehouse stock updated for ${stockSku.trim()}.`);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Stock upsert failed.'); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Stock upsert failed.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         title="Mana Fresh Vendor Operations"
-        description="Fresh capabilities, CSV/WhatsApp catalog onboarding, kitchen production & QC release, picklists, doorstep handover, and Fresh settlements."
-        actions={(
-          <div className="flex items-center gap-2">
-            <Input className="w-28" placeholder="Vendor ID" value={vendorIdInput} onChange={(e) => setVendorIdInput(e.target.value)} />
-            <Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}>Refresh</Button>
+        description="FSSAI compliance, Fresh catalog & pricing, processing batches & QC, deliveries, and picklists."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              className="min-h-[44px] w-32 font-mono"
+              aria-label="Vendor ID context"
+              placeholder="Vendor ID"
+              value={vendorIdInput}
+              onChange={(e) => setVendorIdInput(e.target.value)}
+            />
+            <Button variant="outline" className="min-h-[44px]" onClick={() => void load()} disabled={loading || busy}>
+              Refresh
+            </Button>
           </div>
-        )}
+        }
       />
 
-      <div className="flex flex-wrap gap-2">
-        {([
-          ['overview', 'Summary & Capabilities'],
-          ['onboarding', 'Catalog, Pricing & Bank'],
-          ['production', `Batches & QC (${batches.length})`],
-          ['fulfilment', `Deliveries (${deliveries.length}) & Stock`],
-          ['settlements', `Picklists & Settlements (${settlements.length})`],
-        ] as const).map(([key, label]) => (
-          <Button key={key} size="sm" variant={tab === key ? 'primary' : 'outline'} onClick={() => setTab(key)}>
-            {label}
-          </Button>
-        ))}
+      {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
+      <LoadProblemsBanner problems={problems} onRetry={() => void load()} />
+      {notice ? (
+        <NotificationBanner variant="success" onDismiss={() => setNotice('')}>
+          {notice}
+        </NotificationBanner>
+      ) : null}
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Staff Memberships" value={<span className="tabular-nums">{countOf(problems, memberships.length, 'your memberships')}</span>} />
+        <StatCard
+          label="Approved Capabilities"
+          value={
+            <span className="text-emerald-700 tabular-nums">
+              {countOf(problems, capabilities.filter((c) => c.status === 'APPROVED').length, 'capabilities')}
+            </span>
+          }
+        />
+        <StatCard label="Active Deliveries" value={<span className="tabular-nums">{countOf(problems, deliveries.length, 'deliveries')}</span>} />
+        <StatCard label="Picklists" value={<span className="tabular-nums">{countOf(problems, picklists.length, 'picklists')}</span>} />
       </div>
 
-      {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
-      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void load()} />}
-      {notice ? <NotificationBanner variant="success">{notice}</NotificationBanner> : null}
+      <div role="tablist" aria-label="Mana Fresh sections" className="flex flex-wrap gap-2 border-b border-[var(--border)] pb-3">
+        {(
+          [
+            ['overview', 'Summary & Capabilities'],
+            ['onboarding', 'Catalog, Pricing & Bank'],
+            ['production', `Batches & QC (${batches.length})`],
+            ['fulfilment', `Deliveries (${deliveries.length}) & Stock`],
+            ['settlements', `Picklists & Settlements (${settlements.length})`],
+          ] as const
+        ).map(([key, label]) => {
+          const active = tab === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(key)}
+              className={`vendor-tab-btn px-3.5 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+                active
+                  ? 'bg-[var(--primary)] text-white shadow-xs'
+                  : 'border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--muted)]'
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
 
-      {loading ? <div className="grid min-h-36 place-items-center"><Spinner label="Loading Fresh vendor workspace" /></div> : tab === 'overview' ? (
-        <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Staff Memberships" value={countOf(problems, memberships.length, 'your memberships')} />
-            <StatCard label="Approved Capabilities" value={countOf(problems, capabilities.filter((c) => c.status === 'APPROVED').length, 'capabilities')} />
-            <StatCard label="Active Deliveries" value={countOf(problems, deliveries.length, 'deliveries')} />
-            <StatCard label="Fresh Picklists" value={countOf(problems, picklists.length, 'picklists')} />
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <Card><CardContent className="space-y-3 p-5">
-              <h2 className="font-semibold">Apply for Fresh Capability</h2>
-              <form className="space-y-2" onSubmit={(e) => void applyCapability(e)}>
-                <select className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm" value={capType} onChange={(e) => setCapType(e.target.value)}>
-                  {CAPABILITY_TYPES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-                <Input placeholder="FSSAI License Number" value={fssai} onChange={(e) => setFssai(e.target.value)} />
-                <Button size="sm" type="submit" disabled={busy || !resolvedVendorId}>Apply Capability</Button>
+      {loading ? (
+        <Card>
+          <CardContent className="grid min-h-40 place-items-center p-6">
+            <Spinner label="Loading Fresh vendor workspace" />
+          </CardContent>
+        </Card>
+      ) : tab === 'overview' ? (
+        <div className="grid gap-6 md:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Apply for Fresh Capability</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <form className="space-y-4" onSubmit={(e) => void applyCapability(e)}>
+                <div className="space-y-1.5">
+                  <Label htmlFor="fresh-cap-type">Capability type</Label>
+                  <Select id="fresh-cap-type" className="min-h-[44px]" value={capType} onChange={(e) => setCapType(e.target.value)}>
+                    {CAPABILITY_TYPES.map((c) => (
+                      <option key={c} value={c}>
+                        {humanizeEnum(c)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="fresh-fssai">FSSAI license number</Label>
+                  <Input
+                    id="fresh-fssai"
+                    className="min-h-[44px] font-mono"
+                    placeholder="14-digit FSSAI number"
+                    value={fssai}
+                    onChange={(e) => setFssai(e.target.value)}
+                  />
+                </div>
+                <Button className="min-h-[44px]" type="submit" loading={busy} disabled={!resolvedVendorId}>
+                  Submit capability application
+                </Button>
               </form>
-              <div className="space-y-1.5 pt-2 text-sm">
-                {capabilities.map((c) => (
-                  <div key={c.id} className="flex justify-between rounded border p-2">
-                    <span>{c.capabilityType}</span>
-                    <Badge variant={c.status === 'APPROVED' ? 'success' : 'warning'}>{c.status}</Badge>
-                  </div>
-                ))}
-              </div>
-            </CardContent></Card>
+              {capabilities.length > 0 ? (
+                <div className="space-y-2 border-t border-[var(--border)] pt-4 text-sm">
+                  {capabilities.map((c) => (
+                    <div key={c.id} className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3">
+                      <span className="font-medium">{humanizeEnum(c.capabilityType)}</span>
+                      <Badge variant={statusBadgeVariant(c.status)}>{humanizeEnum(c.status)}</Badge>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
 
-            <Card><CardContent className="space-y-3 p-5">
-              <h2 className="font-semibold">Compliance Documents ({documents.length})</h2>
-              <form className="space-y-2" onSubmit={(e) => void uploadDocument(e)}>
-                <select className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm" value={docType} onChange={(e) => setDocType(e.target.value)}>
-                  <option value="FSSAI_LICENSE">FSSAI License</option>
-                  <option value="HYGIENE_CERTIFICATE">Hygiene Certificate</option>
-                  <option value="COLD_CHAIN_CERT">Cold Chain Certificate</option>
-                </select>
-                <Input placeholder="Document URL (S3 / CDN)" value={docUrl} onChange={(e) => setDocUrl(e.target.value)} />
-                <Button size="sm" type="submit" disabled={busy || !resolvedVendorId}>Upload Document</Button>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Compliance Documents ({documents.length})</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <form className="space-y-4" onSubmit={(e) => void uploadDocument(e)}>
+                <div className="space-y-1.5">
+                  <Label htmlFor="fresh-doc-type">Document type</Label>
+                  <Select id="fresh-doc-type" className="min-h-[44px]" value={docType} onChange={(e) => setDocType(e.target.value)}>
+                    <option value="FSSAI_LICENSE">FSSAI License</option>
+                    <option value="HYGIENE_CERTIFICATE">Hygiene Certificate</option>
+                    <option value="COLD_CHAIN_CERT">Cold Chain Certificate</option>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="fresh-doc-url">Document URL (S3 / CDN)</Label>
+                  <Input
+                    id="fresh-doc-url"
+                    type="url"
+                    className="min-h-[44px]"
+                    placeholder="https://…"
+                    value={docUrl}
+                    onChange={(e) => setDocUrl(e.target.value)}
+                  />
+                </div>
+                <Button className="min-h-[44px]" type="submit" loading={busy} disabled={!resolvedVendorId || !docUrl.trim()}>
+                  Upload Document
+                </Button>
               </form>
-              <div className="space-y-1.5 pt-2 text-sm">
-                {documents.map((d) => (
-                  <div key={d.id} className="flex justify-between rounded border p-2">
-                    <span>{d.documentType}</span>
-                    <Badge variant={d.verificationStatus === 'VERIFIED' ? 'success' : 'warning'}>{d.verificationStatus}</Badge>
-                  </div>
-                ))}
-              </div>
-            </CardContent></Card>
-          </div>
+              {documents.length > 0 ? (
+                <div className="space-y-2 border-t border-[var(--border)] pt-4 text-sm">
+                  {documents.map((d) => (
+                    <div key={d.id} className="flex items-center justify-between rounded-lg border border-[var(--border)] p-3">
+                      <span className="font-medium">{humanizeEnum(d.documentType)}</span>
+                      <Badge variant={statusBadgeVariant(d.verificationStatus)}>{humanizeEnum(d.verificationStatus)}</Badge>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
         </div>
       ) : tab === 'onboarding' ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card><CardContent className="space-y-3 p-5">
-            <h2 className="font-semibold">CSV Catalog Onboarding</h2>
-            <textarea className="min-h-28 w-full rounded border border-slate-300 p-2 text-xs font-mono" value={csvText} onChange={(e) => setCsvText(e.target.value)} />
-            <Button size="sm" disabled={busy || !resolvedVendorId} onClick={() => void importCsv()}>Import CSV Rows</Button>
-            <h3 className="pt-3 text-sm font-semibold">WhatsApp Photo-Caption Parser</h3>
-            <textarea className="min-h-20 w-full rounded border border-slate-300 p-2 text-sm" placeholder="Fresh Tomato ₹40/kg 50kg" value={waCaption} onChange={(e) => setWaCaption(e.target.value)} />
-            <Button size="sm" variant="outline" disabled={busy || !resolvedVendorId} onClick={() => void importWhatsApp()}>Parse & List</Button>
-          </CardContent></Card>
+        <div className="grid gap-6 md:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">CSV Catalog &amp; WhatsApp Parser</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="fresh-csv">CSV catalog rows</Label>
+                <Textarea
+                  id="fresh-csv"
+                  rows={5}
+                  className="font-mono text-xs"
+                  value={csvText}
+                  onChange={(e) => setCsvText(e.target.value)}
+                />
+              </div>
+              <Button className="min-h-[44px]" disabled={busy || !resolvedVendorId} onClick={() => void importCsv()}>
+                Import CSV catalog
+              </Button>
 
-          <Card><CardContent className="space-y-3 p-5">
-            <h2 className="font-semibold">Pricing Simulator</h2>
-            <form className="flex flex-wrap gap-2" onSubmit={(e) => void simulatePrice(e)}>
-              <Input className="w-32" type="number" placeholder="Product ID" value={simProductId} onChange={(e) => setSimProductId(e.target.value)} />
-              <Input className="w-36" type="number" placeholder="Vendor Cost ₹" value={simCost} onChange={(e) => setSimCost(e.target.value)} />
-              <Button size="sm" type="submit" disabled={busy}>Simulate</Button>
-            </form>
-            {simResult ? <pre className="rounded bg-slate-50 p-2 text-xs">{JSON.stringify(simResult, null, 2)}</pre> : null}
+              <div className="space-y-1.5 border-t border-[var(--border)] pt-4">
+                <Label htmlFor="fresh-wa">WhatsApp photo-caption parser</Label>
+                <Textarea
+                  id="fresh-wa"
+                  rows={3}
+                  placeholder="Fresh Tomato ₹40/kg 50kg"
+                  value={waCaption}
+                  onChange={(e) => setWaCaption(e.target.value)}
+                />
+              </div>
+              <Button variant="outline" className="min-h-[44px]" disabled={busy || !resolvedVendorId} onClick={() => void importWhatsApp()}>
+                Parse &amp; List
+              </Button>
+            </CardContent>
+          </Card>
 
-            <h2 className="pt-3 font-semibold">Payout Bank Account</h2>
-            <form className="grid gap-2" onSubmit={(e) => void saveBank(e)}>
-              <Input placeholder="Account holder name" value={bankHolder} onChange={(e) => setBankHolder(e.target.value)} />
-              <Input placeholder="Bank name" value={bankName} onChange={(e) => setBankName(e.target.value)} />
-              <Input placeholder="Account number" value={bankAccount} onChange={(e) => setBankAccount(e.target.value)} />
-              <Input placeholder="IFSC code" value={bankIfsc} onChange={(e) => setBankIfsc(e.target.value)} />
-              <Button size="sm" type="submit" disabled={busy || !resolvedVendorId}>Save Bank Details</Button>
-            </form>
-          </CardContent></Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Pricing Simulator &amp; Payout Bank</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <form className="space-y-3" onSubmit={(e) => void simulatePrice(e)}>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sim-prod-id">Product ID</Label>
+                    <Input
+                      id="sim-prod-id"
+                      className="min-h-[44px] font-mono"
+                      type="number"
+                      placeholder="Product ID"
+                      value={simProductId}
+                      onChange={(e) => setSimProductId(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sim-cost">Vendor cost (₹)</Label>
+                    <Input
+                      id="sim-cost"
+                      className="min-h-[44px] font-mono tabular-nums"
+                      type="number"
+                      placeholder="Cost ₹"
+                      value={simCost}
+                      onChange={(e) => setSimCost(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <Button variant="outline" className="min-h-[44px]" type="submit" disabled={busy}>
+                  Simulate pricing
+                </Button>
+              </form>
+              {simResult ? (
+                <pre className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--muted)]/50 p-3 font-mono text-xs">
+                  {JSON.stringify(simResult, null, 2)}
+                </pre>
+              ) : null}
+
+              <form className="space-y-3 border-t border-[var(--border)] pt-4" onSubmit={(e) => void saveBank(e)}>
+                <h3 className="font-heading text-sm font-semibold text-[var(--foreground)]">Payout Bank Account</h3>
+                <div className="space-y-1.5">
+                  <Label htmlFor="bank-holder">Account holder name</Label>
+                  <Input id="bank-holder" className="min-h-[44px]" value={bankHolder} onChange={(e) => setBankHolder(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="bank-name">Bank name</Label>
+                  <Input id="bank-name" className="min-h-[44px]" value={bankName} onChange={(e) => setBankName(e.target.value)} />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="bank-acct">Account number</Label>
+                    <Input id="bank-acct" className="min-h-[44px] font-mono" value={bankAccount} onChange={(e) => setBankAccount(e.target.value)} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="bank-ifsc">IFSC code</Label>
+                    <Input id="bank-ifsc" className="min-h-[44px] font-mono uppercase" value={bankIfsc} onChange={(e) => setBankIfsc(e.target.value)} />
+                  </div>
+                </div>
+                <Button variant="danger" className="min-h-[44px]" type="submit" loading={busy} disabled={!resolvedVendorId}>
+                  Save Bank Details
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
         </div>
       ) : tab === 'production' ? (
-        <div className="space-y-4">
-          <Card><CardContent className="space-y-3 p-5">
-            <h2 className="font-semibold">Start Processing / Kitchen Batch</h2>
-            <form className="flex flex-wrap gap-2" onSubmit={(e) => void createBatch(e)}>
-              <Input className="w-36" type="number" placeholder="Product ID (opt)" value={batchProductId} onChange={(e) => setBatchProductId(e.target.value)} />
-              <Input className="w-36" type="number" placeholder="Raw Input Qty" value={batchQty} onChange={(e) => setBatchQty(e.target.value)} />
-              <Button size="sm" type="submit" disabled={busy || !resolvedVendorId}>Create Batch</Button>
-            </form>
-          </CardContent></Card>
-          {batches.length === 0 ? <EmptyState title="No production batches" description="Created kitchen/processing batches appear here." /> : (
-            <div className="grid gap-3">
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Start Processing / Kitchen Batch</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form className="grid gap-4 sm:grid-cols-3 sm:items-end" onSubmit={(e) => void createBatch(e)}>
+                <div className="space-y-1.5">
+                  <Label htmlFor="batch-prod-id">Product ID (optional)</Label>
+                  <Input
+                    id="batch-prod-id"
+                    className="min-h-[44px] font-mono"
+                    type="number"
+                    value={batchProductId}
+                    onChange={(e) => setBatchProductId(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="batch-qty">Raw input quantity</Label>
+                  <Input
+                    id="batch-qty"
+                    className="min-h-[44px] font-mono tabular-nums"
+                    type="number"
+                    value={batchQty}
+                    onChange={(e) => setBatchQty(e.target.value)}
+                  />
+                </div>
+                <Button className="min-h-[44px]" type="submit" loading={busy} disabled={!resolvedVendorId}>
+                  Create Batch
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          {batches.length === 0 ? (
+            <EmptyState title="No production batches" description="Created kitchen/processing batches appear here." />
+          ) : (
+            <div className="space-y-3">
               {batches.map((b) => (
-                <Card key={b.id}><CardContent className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
-                  <div>
-                    <div className="font-semibold">{b.batchNumber} {b.productName ? `· ${b.productName}` : ''}</div>
-                    <div className="text-xs text-slate-500">Input: {b.rawMaterialInputQty ?? '—'} · Yield: {b.yieldPercent ?? '—'}%</div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge>{b.status}</Badge>
-                    {b.status !== 'RELEASED' ? (
-                      <>
-                        <Button size="sm" disabled={busy} onClick={() => void releaseBatch(b.id, 'APPROVED')}>Approve QC</Button>
-                        <Button size="sm" variant="outline" disabled={busy} onClick={() => void releaseBatch(b.id, 'QUARANTINED')}>Quarantine</Button>
-                      </>
-                    ) : null}
-                  </div>
-                </CardContent></Card>
+                <Card key={b.id}>
+                  <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5 text-sm">
+                    <div>
+                      <div className="font-mono font-semibold text-[var(--foreground)]">
+                        {b.batchNumber} {b.productName ? `· ${b.productName}` : ''}
+                      </div>
+                      <div className="text-xs text-[var(--muted-foreground)] tabular-nums">
+                        Input: {b.rawMaterialInputQty ?? '—'} · Yield: {b.yieldPercent ?? '—'}%
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={statusBadgeVariant(b.status)}>{humanizeEnum(b.status)}</Badge>
+                      {b.status !== 'RELEASED' ? (
+                        <>
+                          <Button size="sm" className="min-h-[44px]" disabled={busy} onClick={() => void releaseBatch(b.id, 'APPROVED')}>
+                            Approve QC
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            className="min-h-[44px]"
+                            disabled={busy}
+                            onClick={() => void releaseBatch(b.id, 'QUARANTINED')}
+                          >
+                            Quarantine
+                          </Button>
+                        </>
+                      ) : null}
+                    </div>
+                  </CardContent>
+                </Card>
               ))}
             </div>
           )}
         </div>
       ) : tab === 'fulfilment' ? (
-        <div className="space-y-4">
-          <Card><CardContent className="space-y-3 p-5">
-            <h2 className="font-semibold">Update Warehouse / Location Stock</h2>
-            <form className="flex flex-wrap gap-2" onSubmit={(e) => void saveWarehouseStock(e)}>
-              <Input className="w-40" placeholder="SKU" value={stockSku} onChange={(e) => setStockSku(e.target.value)} />
-              <select className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm" value={stockLocId} onChange={(e) => setStockLocId(e.target.value)}>
-                <option value="">Select location</option>
-                {locations.map((l) => <option key={l.id} value={l.id}>{l.name} ({l.locationType})</option>)}
-              </select>
-              <Input className="w-28" type="number" placeholder="Available qty" value={stockQty} onChange={(e) => setStockQty(e.target.value)} />
-              <Button size="sm" type="submit" disabled={busy}>Upsert Stock</Button>
-            </form>
-          </CardContent></Card>
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Update Warehouse / Location Stock</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form className="grid gap-4 sm:grid-cols-4 sm:items-end" onSubmit={(e) => void saveWarehouseStock(e)}>
+                <div className="space-y-1.5">
+                  <Label htmlFor="stock-sku">SKU *</Label>
+                  <Input id="stock-sku" className="min-h-[44px] font-mono" value={stockSku} onChange={(e) => setStockSku(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="stock-loc">Location *</Label>
+                  <Select id="stock-loc" className="min-h-[44px]" value={stockLocId} onChange={(e) => setStockLocId(e.target.value)}>
+                    <option value="">Select location</option>
+                    {locations.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name} ({l.locationType})
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="stock-qty">Available qty</Label>
+                  <Input
+                    id="stock-qty"
+                    className="min-h-[44px] font-mono tabular-nums"
+                    type="number"
+                    value={stockQty}
+                    onChange={(e) => setStockQty(e.target.value)}
+                  />
+                </div>
+                <Button className="min-h-[44px]" type="submit" loading={busy}>
+                  Upsert Stock
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
 
-          {deliveries.length === 0 ? <EmptyState title="No Fresh deliveries today" description="Assigned customer deliveries for your vendor staff account appear here." /> : (
-            <div className="grid gap-3">
+          {deliveries.length === 0 ? (
+            <EmptyState title="No Fresh deliveries today" description="Assigned customer deliveries for your vendor staff account appear here." />
+          ) : (
+            <div className="space-y-3">
               {deliveries.map((d) => (
-                <Card key={d.groupId}><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-                  <div>
-                    <div className="font-semibold">{d.orderNumber} · {d.customerName || 'Resident'}</div>
-                    <div className="text-xs text-slate-500">{d.address} · Slot {d.slot} · Items: {d.items}</div>
-                    {d.cashToCollect != null ? <Badge variant="warning">Collect COD ₹{d.cashToCollect}</Badge> : null}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge>{d.status}</Badge>
-                    {d.status !== 'DELIVERED' ? (
-                      <>
-                        <Input className="w-28" placeholder="6-digit OTP" value={otpMap[d.groupId] ?? ''} onChange={(e) => setOtpMap((m) => ({ ...m, [d.groupId]: e.target.value }))} />
-                        <Button size="sm" disabled={busy} onClick={() => void verifyHandover(d.groupId)}>Verify Handover</Button>
-                      </>
-                    ) : null}
-                  </div>
-                </CardContent></Card>
+                <Card key={d.groupId}>
+                  <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5 text-sm">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-semibold text-[var(--foreground)]">{d.orderNumber}</span>
+                        <span className="font-semibold text-[var(--foreground)]">· {d.customerName || 'Resident'}</span>
+                        {d.cashToCollect != null ? (
+                          <Badge variant="warning" className="font-mono tabular-nums">
+                            Collect COD {formatInr(d.cashToCollect)}
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <p className="text-xs text-[var(--muted-foreground)]">
+                        {d.address} · Slot {d.slot} · Items: {d.items}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={statusBadgeVariant(d.status)}>{humanizeEnum(d.status)}</Badge>
+                      {d.status !== 'DELIVERED' ? (
+                        <>
+                          <Input
+                            className="min-h-[44px] w-28 font-mono"
+                            placeholder="6-digit OTP"
+                            aria-label={`Delivery OTP for ${d.orderNumber}`}
+                            value={otpMap[d.groupId] ?? ''}
+                            onChange={(e) => setOtpMap((m) => ({ ...m, [d.groupId]: e.target.value }))}
+                          />
+                          <Button className="min-h-[44px]" disabled={busy} onClick={() => void verifyHandover(d.groupId)}>
+                            Verify Handover
+                          </Button>
+                        </>
+                      ) : null}
+                    </div>
+                  </CardContent>
+                </Card>
               ))}
             </div>
           )}
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card><CardContent className="space-y-2 p-5 text-sm">
-            <h2 className="font-semibold">Fresh Picklists ({picklists.length})</h2>
-            {picklists.length === 0 ? <p className="text-slate-500">No picklists generated yet.</p> : picklists.map((p) => (
-              <div key={p.id} className="rounded border p-2.5">
-                <div className="flex justify-between font-medium"><span>{p.picklistRef}</span><Badge>{p.status}</Badge></div>
-                <div className="text-xs text-slate-500">{p.manifestDate} · {p.totalOrders} orders · {p.totalItems} items</div>
-              </div>
-            ))}
-          </CardContent></Card>
-          <Card><CardContent className="space-y-2 p-5 text-sm">
-            <h2 className="font-semibold">Fresh Weekly Settlements ({settlements.length})</h2>
-            {settlements.length === 0 ? <p className="text-slate-500">No Fresh settlement batches yet.</p> : settlements.map((s, idx) => (
-              <div key={idx} className="flex justify-between rounded border p-2.5">
-                <span>{String(s.settlementReference || `#${idx + 1}`)}</span>
-                <span>Net ₹{String(s.netPayableAmount ?? 0)} ({String(s.status || 'PENDING')})</span>
-              </div>
-            ))}
-          </CardContent></Card>
+        <div className="grid gap-6 md:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Fresh Picklists ({picklists.length})</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2.5 text-sm">
+              {picklists.length === 0 ? (
+                <EmptyState title="No picklists generated yet" description="Daily packing manifests appear here." />
+              ) : (
+                picklists.map((p) => (
+                  <div key={p.id} className="rounded-lg border border-[var(--border)] p-3.5">
+                    <div className="flex items-center justify-between font-medium">
+                      <span className="font-mono font-semibold">{p.picklistRef}</span>
+                      <Badge variant={statusBadgeVariant(p.status)}>{humanizeEnum(p.status)}</Badge>
+                    </div>
+                    <div className="mt-1 text-xs text-[var(--muted-foreground)] tabular-nums">
+                      {p.manifestDate} · {p.totalOrders} orders · {p.totalItems} items
+                    </div>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Fresh Weekly Settlements ({settlements.length})</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2.5 text-sm">
+              {settlements.length === 0 ? (
+                <EmptyState title="No Fresh settlement batches yet" description="Weekly Fresh payouts appear here." />
+              ) : (
+                settlements.map((s, idx) => (
+                  <div key={idx} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] p-3.5">
+                    <span className="font-mono font-semibold">{String(s.settlementReference || `#${idx + 1}`)}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-semibold text-emerald-700 tabular-nums">
+                        {formatInr(Number(s.netPayableAmount ?? 0))}
+                      </span>
+                      <Badge variant={statusBadgeVariant(String(s.status || 'PENDING'))}>
+                        {humanizeEnum(String(s.status || 'PENDING'))}
+                      </Badge>
+                    </div>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
         </div>
       )}
     </div>

@@ -2,3 +2,120 @@
 @import '@manacommunityapp/ui-kit/tokens.css';
 @source '../node_modules/@manacommunityapp/ui-kit/src/**/*.{ts,tsx}';
 
+/*
+ * Mana Vendor Portal — Stitch DESIGN.md token alignment
+ * Preserves @manacommunityapp/ui-kit semantic variables while matching the
+ * Stitch Vendor Portal palette, typography, hairline borders, and sidebar gradient.
+ */
+:root {
+  --mana-bg-base: #f0f4ff;
+  --mana-bg-card: #ffffff;
+  --mana-bg-elevated: #e8edf8;
+  --mana-bg-input: #ffffff;
+
+  --mana-border: #dce2f2;
+  --mana-border-hover: #c5cfe8;
+
+  --mana-text-primary: #0d0d2b;
+  --mana-text-muted: #5b6084;
+  --mana-text-dim: #6b7094;
+
+  --mana-accent: #4f46e5;
+  --mana-accent-hover: #4338ca;
+  --mana-accent-pressed: #312e81;
+  --mana-accent-soft: rgba(79, 70, 229, 0.1);
+
+  --mana-success: #10b981;
+  --mana-danger: #dc2626;
+  --mana-info: #06b6d4;
+  --mana-warning: #f59e0b;
+
+  --mana-font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mana-font-heading: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mana-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --sidebar-start: #1e1b4b;
+  --sidebar-mid: #312e81;
+  --sidebar-end: #4c1d95;
+  --sidebar-foreground: #e0e7ff;
+  --sidebar-border: rgba(255, 255, 255, 0.14);
+
+  --radius: 0.75rem;
+}
+
+.dark {
+  --mana-bg-base: #0f172a;
+  --mana-bg-card: #1e1b4b;
+  --mana-bg-elevated: #26235c;
+  --mana-bg-input: #16143a;
+  --mana-border: #3730a3;
+  --mana-border-hover: #4f46e5;
+  --mana-text-primary: #f0f4ff;
+  --mana-text-muted: #c7d2fe;
+  --sidebar-start: #0d0b2a;
+  --sidebar-mid: #1e1b4b;
+  --sidebar-end: #312e81;
+}
+
+@layer base {
+  html {
+    font-family: var(--mana-font-sans);
+    background-color: var(--background);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+}
+
+/* Signature Stitch deep indigo-violet vertical gradient for the seller workspace sidebar */
+.bg-sidebar {
+  background: linear-gradient(180deg, var(--sidebar-start) 0%, var(--sidebar-mid) 55%, var(--sidebar-end) 100%);
+}
+
+/* Subtle card elevation matching DESIGN.md */
+.vendor-card-surface {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px 0 rgba(13, 13, 43, 0.04);
+}
+
+/* Accessible focus ring & 44px touch target helpers */
+.vendor-tab-btn {
+  min-height: 44px;
+  border-radius: 0.5rem;
+  transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.vendor-control-h {
+  min-height: 44px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hide scrollbars cleanly inside sidebar nav while remaining scrollable */
+.hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
