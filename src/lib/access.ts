@@ -1,5 +1,6 @@
 const VENDOR_ROUTE_MAP: Record<string, string> = {
   '/orders': 'orders',
+  '/dispatch': 'dispatch',
   '/products': 'products',
   '/store': 'store',
   '/inventory': 'inventory',

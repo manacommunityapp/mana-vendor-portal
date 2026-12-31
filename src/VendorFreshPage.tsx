@@ -30,6 +30,7 @@ import { api } from './lib/api';
 import { formatInr, humanizeEnum, statusBadgeVariant } from './lib/format';
 import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
 import { countOf, NO_PROBLEMS, trackLoads } from './lib/loadProblems';
+import { buildFreshDeliverySheetHtml, buildFreshPicklistPrintHtml, openPrintWindow } from './lib/shipment';
 
 const freshApi = createFreshApi(api);
 type Tab = 'overview' | 'onboarding' | 'production' | 'fulfilment' | 'settlements';
@@ -701,6 +702,19 @@ export default function VendorFreshPage({ vendorIdProp }: { vendorIdProp?: numbe
             <EmptyState title="No Fresh deliveries today" description="Assigned customer deliveries for your vendor staff account appear here." />
           ) : (
             <div className="space-y-3">
+              <div className="flex justify-end">
+                <Button
+                  variant="outline"
+                  className="min-h-[44px]"
+                  onClick={() => {
+                    const res = openPrintWindow(buildFreshDeliverySheetHtml(deliveries));
+                    if (!res.ok) setError(res.message);
+                    else setNotice(res.message);
+                  }}
+                >
+                  Print delivery sheet
+                </Button>
+              </div>
               {deliveries.map((d) => (
                 <Card key={d.groupId}>
                   <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5 text-sm">
@@ -744,8 +758,21 @@ export default function VendorFreshPage({ vendorIdProp }: { vendorIdProp?: numbe
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-lg">Fresh Picklists ({picklists.length})</CardTitle>
+              {picklists.length > 0 ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const res = openPrintWindow(buildFreshPicklistPrintHtml(picklists));
+                    if (!res.ok) setError(res.message);
+                    else setNotice(res.message);
+                  }}
+                >
+                  Print picklists
+                </Button>
+              ) : null}
             </CardHeader>
             <CardContent className="space-y-2.5 text-sm">
               {picklists.length === 0 ? (
