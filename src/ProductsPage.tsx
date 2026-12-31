@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { createAutomationApi, createMarketplaceApi, type MarketplaceListing, type MarketplaceListingRequest } from '@manacommunityapp/api-sdk';
+import { createAutomationApi, createMarketplaceApi, createNodApi, NOD_PORTAL_PROFILES, type MarketplaceListing, type MarketplaceListingRequest } from '@manacommunityapp/api-sdk';
 import {
   Badge,
   Button,
@@ -11,6 +11,7 @@ import {
   EmptyState,
   Input,
   Label,
+  NodControlPanel,
   NotificationBanner,
   PageHeader,
   Select,
@@ -23,6 +24,8 @@ import { api } from './lib/api';
 import { formatDate, formatInr, humanizeEnum, statusBadgeVariant } from './lib/format';
 
 const marketplace = createMarketplaceApi(api);
+const nodApi = createNodApi({ portal: 'vendor' });
+const nodProfile = NOD_PORTAL_PROFILES.vendor;
 const automationApi = createAutomationApi();
 
 type Draft = {
@@ -618,6 +621,15 @@ export default function ProductsPage({ canManage = false, canDelete = false }: {
         busy={busyListingId !== null}
         onConfirm={() => void confirmDelete()}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <NodControlPanel
+        client={nodApi}
+        appId={nodProfile.id}
+        portalName={nodProfile.name}
+        skillName={nodProfile.skill}
+        defaultWorkflow={nodProfile.defaultWorkflows[0]}
+        guardrails={nodProfile.guardrails}
       />
     </div>
   );
