@@ -51,6 +51,9 @@ export default function VendorFinanceGstPage() {
   const [gstin, setGstin] = useState('');
   const [buyerName, setBuyerName] = useState('');
   const [invoiceAmt, setInvoiceAmt] = useState('');
+  const [legalName, setLegalName] = useState('');
+  const [itemName, setItemName] = useState('');
+  const [gstRate, setGstRate] = useState('0');
   const [khataParty, setKhataParty] = useState('');
 
   const [gstAccessError, setGstAccessError] = useState('');
@@ -71,6 +74,7 @@ export default function VendorFinanceGstPage() {
       if (profileRes.status === 'fulfilled') {
         setGstProfile(profileRes.value);
         if (profileRes.value.gstin) setGstin(String(profileRes.value.gstin));
+        if (profileRes.value.legalName) setLegalName(String(profileRes.value.legalName));
         const [summary, invoiceRows] = await Promise.all([
           loads.load('GST totals', ext.getVendorGstSummary(), {}),
           loads.load('GST invoices', ext.listVendorGstInvoices(), []),
@@ -113,16 +117,24 @@ export default function VendorFinanceGstPage() {
 
   function handleUpdateGst(event: FormEvent) {
     event.preventDefault();
-    if (!gstin.trim()) return;
-    void runAction('GST profile updated.', () => ext.updateVendorGstProfile({ ...gstProfile, gstin: gstin.trim().toUpperCase() }));
+    if (!gstin.trim() || !legalName.trim()) return;
+    const number = gstin.trim().toUpperCase();
+    // The first two digits of a GSTIN are the state it is registered in.
+    void runAction('GST profile updated.', () =>
+      ext.updateVendorGstProfile({ ...gstProfile, legalName: legalName.trim(), gstin: number, stateCode: number.slice(0, 2) }),
+    );
   }
 
   function handleCreateInvoice(event: FormEvent) {
     event.preventDefault();
-    if (!buyerName.trim()) return;
+    if (!buyerName.trim() || !itemName.trim()) return;
     void runAction('Tax invoice generated.', async () => {
-      await ext.createVendorGstInvoice({ customerName: buyerName.trim(), totalAmount: Number(invoiceAmt) || 0 });
+      await ext.createVendorGstInvoice({
+        buyerName: buyerName.trim(),
+        lines: [{ description: itemName.trim(), quantity: 1, rate: Number(invoiceAmt) || 0, gstRate: gstProfile.gstRegistered ? Number(gstRate) : 0 }],
+      });
       setBuyerName('');
+      setItemName('');
       setInvoiceAmt('');
     });
   }
@@ -234,6 +246,17 @@ export default function VendorFinanceGstPage() {
                 <CardContent>
                   <form className="space-y-4" onSubmit={handleUpdateGst}>
                     <div className="space-y-1.5">
+                      <Label htmlFor="gst-legal-name">Legal business name</Label>
+                      <Input
+                        id="gst-legal-name"
+                        className="min-h-[44px]"
+                        maxLength={150}
+                        required
+                        value={legalName}
+                        onChange={(e) => setLegalName(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
                       <Label htmlFor="gstin-input">GSTIN (15-character)</Label>
                       <Input
                         id="gstin-input"
@@ -243,7 +266,7 @@ export default function VendorFinanceGstPage() {
                         onChange={(e) => setGstin(e.target.value)}
                       />
                     </div>
-                    <Button type="submit" variant="outline" className="min-h-[44px] w-full" disabled={busy || !gstin.trim()}>
+                    <Button type="submit" variant="outline" className="min-h-[44px] w-full" disabled={busy || !gstin.trim() || !legalName.trim()}>
                       Update GSTIN
                     </Button>
                   </form>
@@ -268,7 +291,18 @@ export default function VendorFinanceGstPage() {
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="inv-total">Invoice total (₹ INR) *</Label>
+                      <Label htmlFor="inv-item">Item or service *</Label>
+                      <Input
+                        id="inv-item"
+                        className="min-h-[44px]"
+                        maxLength={200}
+                        required
+                        value={itemName}
+                        onChange={(e) => setItemName(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="inv-total">Price before GST (₹ INR) *</Label>
                       <Input
                         id="inv-total"
                         className="min-h-[44px] font-mono tabular-nums"
@@ -281,7 +315,22 @@ export default function VendorFinanceGstPage() {
                         onChange={(e) => setInvoiceAmt(e.target.value)}
                       />
                     </div>
-                    <Button type="submit" className="min-h-[44px] w-full" loading={busy} disabled={!buyerName.trim()}>
+                    {gstProfile.gstRegistered ? (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="inv-gst-rate">GST rate</Label>
+                        <select
+                          id="inv-gst-rate"
+                          className="min-h-[44px] w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-3 text-sm"
+                          value={gstRate}
+                          onChange={(e) => setGstRate(e.target.value)}
+                        >
+                          {['0', '0.25', '3', '5', '12', '18', '28'].map((rate) => <option key={rate} value={rate}>{rate}%</option>)}
+                        </select>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[var(--muted-foreground)]">Without a GSTIN this is issued as a bill of supply, with no GST charged.</p>
+                    )}
+                    <Button type="submit" className="min-h-[44px] w-full" loading={busy} disabled={!buyerName.trim() || !itemName.trim()}>
                       Issue tax invoice
                     </Button>
                   </form>
@@ -300,19 +349,19 @@ export default function VendorFinanceGstPage() {
                   <div className="divide-y divide-[var(--border)]">
                     {invoices.map((inv, idx) => {
                       const status = textOf(inv, 'status');
-                      const amt = inv.totalAmount ?? inv.amount;
+                      const amt = inv.grandTotal ?? inv.totalAmount;
                       return (
                         <div key={String(inv.id ?? idx)} className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-sm">
                           <div className="space-y-0.5">
-                            <p className="font-mono font-semibold text-[var(--foreground)]">{textOf(inv, 'invoiceNumber', 'customerName')}</p>
+                            <p className="font-mono font-semibold text-[var(--foreground)]">{textOf(inv, 'invoiceNumber', 'buyerName')}</p>
                             <p className="text-xs text-[var(--muted-foreground)]">
-                              {inv.customerName ? `${String(inv.customerName)} · ` : ''}
+                              {inv.buyerName ? `${String(inv.buyerName)} · ` : ''}
                               <span className="font-mono tabular-nums">{amt != null ? formatInr(Number(amt)) : '—'}</span>
                             </p>
                           </div>
                           <div className="flex items-center gap-2">
                             <Badge variant={statusBadgeVariant(status)}>{humanizeEnum(status)}</Badge>
-                            {status.toUpperCase() !== 'PAID' ? (
+                            {!['PAID', 'CANCELLED'].includes(status.toUpperCase()) ? (
                               <Button
                                 size="sm"
                                 variant="outline"

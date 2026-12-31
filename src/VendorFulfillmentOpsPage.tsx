@@ -68,7 +68,6 @@ export default function VendorFulfillmentOpsPage({
   const [capacities, setCapacities] = useState<AnyRec[]>([]);
 
   const [orderNumber, setOrderNumber] = useState('');
-  const [qrToken, setQrToken] = useState('');
   const [collectorPin, setCollectorPin] = useState('');
 
   const [ruleName, setRuleName] = useState('');
@@ -124,15 +123,13 @@ export default function VendorFulfillmentOpsPage({
 
   const verifyPickup = (e: FormEvent) => {
     e.preventDefault();
-    if (!orderNumber.trim() && !qrToken.trim()) return;
+    if (!orderNumber.trim() || !collectorPin.trim()) return;
     void runAction('Pickup pass verified and delivery marked complete.', async () => {
       await api.post('/group-buying/vendor/orders/verify-delivery', {
-        orderNumber: orderNumber.trim() || undefined,
-        qrToken: qrToken.trim() || undefined,
-        collectorPin: collectorPin.trim() || undefined,
+        orderNumber: orderNumber.trim(),
+        deliveryOtp: collectorPin.trim(),
       });
       setOrderNumber('');
-      setQrToken('');
       setCollectorPin('');
     });
   };
@@ -240,21 +237,13 @@ export default function VendorFulfillmentOpsPage({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="pv-qr">QR token</Label>
-                  <Input
-                    id="pv-qr"
-                    className="min-h-[44px] font-mono"
-                    placeholder="Scan or paste QR token"
-                    value={qrToken}
-                    onChange={(e) => setQrToken(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="pv-pin">Collector PIN (optional)</Label>
+                  <Label htmlFor="pv-pin">Resident's delivery code</Label>
                   <Input
                     id="pv-pin"
                     className="min-h-[44px] font-mono"
-                    placeholder="4-digit PIN"
+                    placeholder="6-digit code from the resident"
+                    inputMode="numeric"
+                    maxLength={6}
                     value={collectorPin}
                     onChange={(e) => setCollectorPin(e.target.value)}
                   />
@@ -263,7 +252,7 @@ export default function VendorFulfillmentOpsPage({
                   type="submit"
                   className="min-h-[44px] w-full"
                   loading={busy}
-                  disabled={!orderNumber.trim() && !qrToken.trim()}
+                  disabled={!orderNumber.trim() || !collectorPin.trim()}
                 >
                   Verify pickup
                 </Button>
