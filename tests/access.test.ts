@@ -4,6 +4,7 @@ import { getVendorCapabilities, resolveVendorItem } from '../src/lib/access.ts';
 
 describe('vendor routing', () => {
   it('maps seller routes and analytics subpaths', () => {
+    assert.equal(resolveVendorItem('/pos'), 'pos');
     assert.equal(resolveVendorItem('/orders'), 'orders');
     assert.equal(resolveVendorItem('/dispatch'), 'dispatch');
     assert.equal(resolveVendorItem('/promotions'), 'promotions');
