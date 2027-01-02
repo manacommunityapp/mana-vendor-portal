@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
-import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AppShell, AuthPanel, Badge, Button, Card, CardContent, MyAccessView, PageHeader, PortalAnalyticsHubView, Spinner, UserProfileMenu } from '@manacommunityapp/ui-kit';
+import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, createNodApi, listPortalNodModules, ManaApiError, NOD_PORTAL_PROFILES, resolveNodModuleContext, type StoredUser } from '@manacommunityapp/api-sdk';
+import { AppShell, AuthPanel, Badge, Button, Card, CardContent, MyAccessView, NodModuleDrawerButton, PageHeader, PortalAnalyticsHubView, Spinner, UserProfileMenu } from '@manacommunityapp/ui-kit';
+
+const nodApi = createNodApi({ portal: 'vendor' });
+const nodProfile = NOD_PORTAL_PROFILES.vendor;
+const nodModules = [...listPortalNodModules('vendor')];
 import OverviewPage from './OverviewPage';
 import OrdersPage from './OrdersPage';
 import ProductsPage from './ProductsPage';
@@ -163,8 +167,45 @@ function VendorWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(
           />
         }
       >
-        {activeItemId === 'analytics' ? <PortalAnalyticsHubView client={analyticsApi} pathname={pathname} onNavigate={(href) => navigate({ href })} title="Vendor & Store Analytics" description="Orders, fulfillment velocity, active listings, and commerce performance." /> : activeItemId === 'pos' ? <VendorPosPage /> : activeItemId === 'dispatch' ? <DispatchCenterPage vendorId={user.vendorId ? Number(user.vendorId) : null} /> : activeItemId === 'orders' ? canViewOrders ? <OrdersPage /> : <PageHeader title="Orders unavailable" description="Select a community and obtain View Marketplace permission to access seller orders." /> : activeItemId === 'products' ? <ProductsPage canManage={caps.canCreateListing} canDelete={caps.canDeleteListing} /> : activeItemId === 'store' ? <StorePage canManage={caps.canCreateListing} /> : activeItemId === 'inventory' ? <InventoryPage canManage={caps.canManageInventory} /> : activeItemId === 'settlements' ? <SettlementsPage /> : activeItemId === 'promotions' || activeItemId === 'flash-sales' || activeItemId === 'disputes' || activeItemId === 'loyalty' ? <VendorPromotionsDisputesPage initialTab={activeItemId === 'promotions' ? 'coupons' : activeItemId} canManageOrders={canManageOrders} canManageDisputes={canManageDisputes} /> : activeItemId === 'pickup-scanner' || activeItemId === 'bulk-orders' || activeItemId === 'commission-rules' || activeItemId === 'capacity' ? <VendorFulfillmentOpsPage vendorId={user.vendorId ? Number(user.vendorId) : null} canManageOrders={canManageOrders} initialTab={activeItemId as FulfillmentOpsTab} /> : activeItemId === 'gst-khata' ? <VendorFinanceGstPage /> : activeItemId === 'customers' ? <CustomersPage /> : activeItemId === 'procurement' ? <ProcurementPage /> : activeItemId === 'fresh' ? <VendorFreshPage vendorIdProp={user.vendorId ? Number(user.vendorId) : null} /> : activeItemId === 'verticals' ? <VendorVerticalsPage /> : activeItemId === 'workforce' ? <WorkforcePage /> : <OverviewPage user={user} caps={caps} onNavigate={(href) => navigate({ href })} />}
+        {activeItemId === 'analytics' ? (
+          <PortalAnalyticsHubView
+            client={analyticsApi}
+            pathname={pathname}
+            onNavigate={(href) => navigate({ href })}
+            title="Vendor & Store Analytics"
+            description="Orders, fulfillment velocity, active listings, and commerce performance."
+            filterModules={(list) => {
+              const preferred = list.filter((m) => ['partner-workspace', 'marketplace', 'fresh-food', 'group-buying', 'vendors-offers', 'my-work'].includes(m.key));
+              return preferred.length > 0 ? preferred : list;
+            }}
+            resolveLink={(link) => {
+              if (!link) return null;
+              const p = link.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
+              if (p === '/orders' || p === '/marketplace/orders') return '/orders';
+              if (p === '/products' || p === '/marketplace') return '/products';
+              if (p === '/fresh' || p === '/food' || p === '/vendor-admin/fresh/dispatch') return '/fresh';
+              if (p === '/group-buying' || p === '/group-buying/deals' || p === '/marketplace/group-orders') return '/gst-khata';
+              if (p === '/deals' || p === '/group-buying/demand-board') return '/promotions';
+              if (p === '/vendor/procurement' || p === '/community/procurement') return '/procurement';
+              if (p === '/payments' || p === '/finance' || p === '/vendor-admin') return '/settlements';
+              if (p === '/adtech') return '/verticals';
+              if (p === '/workforce' || p === '/vendor-admin/work-orders') return '/workforce';
+              return null;
+            }}
+          />
+        ) : activeItemId === 'pos' ? <VendorPosPage /> : activeItemId === 'dispatch' ? <DispatchCenterPage vendorId={user.vendorId ? Number(user.vendorId) : null} /> : activeItemId === 'orders' ? canViewOrders ? <OrdersPage /> : <PageHeader title="Orders unavailable" description="Select a community and obtain View Marketplace permission to access seller orders." /> : activeItemId === 'products' ? <ProductsPage canManage={caps.canCreateListing} canDelete={caps.canDeleteListing} /> : activeItemId === 'store' ? <StorePage canManage={caps.canCreateListing} /> : activeItemId === 'inventory' ? <InventoryPage canManage={caps.canManageInventory} /> : activeItemId === 'settlements' ? <SettlementsPage /> : activeItemId === 'promotions' || activeItemId === 'flash-sales' || activeItemId === 'disputes' || activeItemId === 'loyalty' ? <VendorPromotionsDisputesPage initialTab={activeItemId === 'promotions' ? 'coupons' : activeItemId} canManageOrders={canManageOrders} canManageDisputes={canManageDisputes} /> : activeItemId === 'pickup-scanner' || activeItemId === 'bulk-orders' || activeItemId === 'commission-rules' || activeItemId === 'capacity' ? <VendorFulfillmentOpsPage vendorId={user.vendorId ? Number(user.vendorId) : null} canManageOrders={canManageOrders} initialTab={activeItemId as FulfillmentOpsTab} /> : activeItemId === 'gst-khata' ? <VendorFinanceGstPage /> : activeItemId === 'customers' ? <CustomersPage /> : activeItemId === 'procurement' ? <ProcurementPage /> : activeItemId === 'fresh' ? <VendorFreshPage vendorIdProp={user.vendorId ? Number(user.vendorId) : null} /> : activeItemId === 'verticals' ? <VendorVerticalsPage /> : activeItemId === 'workforce' ? <WorkforcePage /> : <OverviewPage user={user} caps={caps} onNavigate={(href) => navigate({ href })} />}
       </AppShell>
+      <NodModuleDrawerButton
+        variant="floating"
+        client={nodApi}
+        appId={nodProfile.id}
+        portalName={nodProfile.name}
+        skillName={nodProfile.skill}
+        activeModule={resolveNodModuleContext('vendor', pathname)}
+        modules={nodModules}
+        reviewerName={user.fullName || user.email}
+        guardrails={nodProfile.guardrails}
+      />
     </PortalAccessProvider>
   );
 }
